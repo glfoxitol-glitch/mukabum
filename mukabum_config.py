@@ -287,3 +287,117 @@ def get_cs_value(param):
 
 def relatorio_cs():
     return {'cs': get_cs_info(), 'gs': get_server_info()}
+
+
+# ===== PATHS ADICIONAIS - Data/ =====
+# Adicionar ao dict PATHS existente
+PATHS.update({
+    # CashShop
+    'cashshop_package':  r'C:	akumi\MU_SERVER\Data\CashShop\CashShopPackage.txt',
+    'cashshop_product':  r'C:	akumi\MU_SERVER\Data\CashShop\CashShopProduct.txt',
+    # Character
+    'char_default':      r'C:	akumi\MU_SERVER\Data\Character\DefaultClassInfo.txt',
+    # Default
+    'default_class':     r'C:	akumi\MU_SERVER\Data\Default\ClassInfo.txt',
+    'default_map':       r'C:	akumi\MU_SERVER\Data\Default\MapInfo.txt',
+    'default_pk':        r'C:	akumi\MU_SERVER\Data\Default\PkInfo.txt',
+    # Event
+    'event_blood':       r'C:	akumi\MU_SERVER\Data\Event\BloodCastle.dat',
+    'event_chaos':       r'C:	akumi\MU_SERVER\Data\Event\ChaosCastle.dat',
+    'event_devil':       r'C:	akumi\MU_SERVER\Data\Event\DevilSquare.dat',
+    'event_invasion':    r'C:	akumi\MU_SERVER\Data\Event\InvasionManager.dat',
+    'event_crywolf':     r'C:	akumi\MU_SERVER\Data\Event\Crywolf.dat',
+    'event_castle':      r'C:	akumi\MU_SERVER\Data\Event\MuCastleData.dat',
+    'event_imperial':    r'C:	akumi\MU_SERVER\Data\Event\ImperialGuardian.dat',
+    'event_illusion':    r'C:	akumi\MU_SERVER\Data\Event\IllusionTemple.dat',
+    'event_kanturu':     r'C:	akumi\MU_SERVER\Data\Event\Kanturu.dat',
+    'event_bonus':       r'C:	akumi\MU_SERVER\Data\Event\BonusManager.dat',
+    'event_entry':       r'C:	akumi\MU_SERVER\Data\Event\EventEntryDay.dat',
+    # Hack
+    'hack_packet':       r'C:	akumi\MU_SERVER\Data\Hack\HackPacketCheck.txt',
+    'hack_skill':        r'C:	akumi\MU_SERVER\Data\Hack\HackSkillCheck.txt',
+    # Mix
+    'mix_success':       r'C:	akumi\MU_SERVER\Data\Mix\MixSuccessRate.txt',
+    # Skill
+    'skill_main':        r'C:	akumi\MU_SERVER\Data\Skill\Skill.txt',
+    'skill_damage':      r'C:	akumi\MU_SERVER\Data\Skill\SkillDamage.txt',
+    'skill_master':      r'C:	akumi\MU_SERVER\Data\Skill\MasterSkillTree.txt',
+    # Quest
+    'quest_main':        r'C:	akumi\MU_SERVER\Data\Quest\Quest.txt',
+    'quest_objective':   r'C:	akumi\MU_SERVER\Data\Quest\QuestObjective.txt',
+    'quest_reward':      r'C:	akumi\MU_SERVER\Data\Quest\QuestReward.txt',
+    # Raiz Data
+    'map_manager':       r'C:	akumi\MU_SERVER\Data\MapManager.txt',
+    'shop_manager':      r'C:	akumi\MU_SERVER\Data\ShopManager.txt',
+    'command_txt':       r'C:	akumi\MU_SERVER\Data\Command.txt',
+    'mining':            r'C:	akumi\MU_SERVER\Data\Mining.txt',
+    'effect':            r'C:	akumi\MU_SERVER\Data\Effect.txt',
+    # Lua Scripts
+    'lua_configs':       r'C:	akumi\MU_SERVER\Data\Scripts\Configs\Configs.lua',
+    'lua_defines':       r'C:	akumi\MU_SERVER\Data\Scripts\Configs\Defines.lua',
+    'lua_gm':            r'C:	akumi\MU_SERVER\Data\Scripts\Configs\GameMasterLevel.lua',
+    'lua_boot':          r'C:	akumi\MU_SERVER\Data\Scripts\Systems\BootSystem.lua',
+    'lua_gameserver':    r'C:	akumi\MU_SERVER\Data\Scripts\GameServer.lua',
+    # Custom
+    'custom_monster':    r'C:	akumi\MU_SERVER\Data\Custom\CustomMonster.txt',
+    'custom_wing':       r'C:	akumi\MU_SERVER\Data\Custom\CustomWing.txt',
+    'custom_mix':        r'C:	akumi\MU_SERVER\Data\Custom\CustomMix.txt',
+    'custom_jewel':      r'C:	akumi\MU_SERVER\Data\Custom\CustomJewel.txt',
+    'custom_quest':      r'C:	akumi\MU_SERVER\Data\Custom\CustomQuest.txt',
+    'custom_npcquest':   r'C:	akumi\MU_SERVER\Data\Custom\CustomNpcQuest.txt',
+    'custom_start':      r'C:	akumi\MU_SERVER\Data\Custom\CustomStartItem.txt',
+    'custom_arena':      r'C:	akumi\MU_SERVER\Data\Custom\CustomArena.txt',
+    'custom_combo':      r'C:	akumi\MU_SERVER\Data\Custom\CustomCombo.txt',
+    'custom_lottery':    r'C:	akumi\MU_SERVER\Data\Custom\CustomOnlineLottery.txt',
+    'custom_exchange':   r'C:	akumi\MU_SERVER\Data\Custom\CustomExchangeCoin.txt',
+    'custom_ranking':    r'C:	akumi\MU_SERVER\Data\Custom\CustomRanking.txt',
+    'custom_move':       r'C:	akumi\MU_SERVER\Data\Custom\CustomMove.txt',
+    'custom_pick':       r'C:	akumi\MU_SERVER\Data\Custom\CustomPick.txt',
+    'custom_drop':       r'C:	akumi\MU_SERVER\Data\Custom\CustomEventDrop.txt',
+    'custom_wingmix':    r'C:	akumi\MU_SERVER\Data\Custom\CustomWingMix.txt',
+    'custom_vip':        r'C:	akumi\MU_SERVER\Data\Custom\CustomBuyVip.txt',
+    'custom_npcmove':    r'C:	akumi\MU_SERVER\Data\Custom\CustomNpcMove.txt',
+    'custom_npccmd':     r'C:	akumi\MU_SERVER\Data\Custom\CustomNpcCommand.txt',
+    'custom_death':      r'C:	akumi\MU_SERVER\Data\Custom\CustomDeathMessage.txt',
+    'custom_quiz':       r'C:	akumi\MU_SERVER\Data\Custom\CustomQuiz.txt',
+    'custom_top':        r'C:	akumi\MU_SERVER\Data\Custom\CustomTop.txt',
+})
+
+
+def get_eventitembag_list():
+    import os
+    bag_dir = r'C:	akumi\MU_SERVER\Data\EventItemBag'
+    if not os.path.exists(bag_dir):
+        return []
+    files = os.listdir(bag_dir)
+    return sorted([f for f in files if f.endswith('.txt')])
+
+
+def get_shop_list():
+    import os
+    shop_dir = r'C:	akumi\MU_SERVER\Data\Shop'
+    if not os.path.exists(shop_dir):
+        return []
+    return sorted(os.listdir(shop_dir))
+
+
+def read_eventitembag(index):
+    import os
+    bag_dir = r'C:	akumi\MU_SERVER\Data\EventItemBag'
+    files = sorted([f for f in os.listdir(bag_dir) if f.endswith('.txt')])
+    for f in files:
+        if f.startswith(str(index).zfill(3)):
+            with open(os.path.join(bag_dir, f), encoding='utf-8', errors='ignore') as fp:
+                return fp.read()
+    return None
+
+
+def read_shop(index):
+    import os
+    shop_dir = r'C:	akumi\MU_SERVER\Data\Shop'
+    files = sorted(os.listdir(shop_dir))
+    for f in files:
+        if f.startswith(str(index).zfill(3)):
+            with open(os.path.join(shop_dir, f), encoding='utf-8', errors='ignore') as fp:
+                return fp.read()
+    return None
