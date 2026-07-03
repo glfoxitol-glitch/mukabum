@@ -249,8 +249,9 @@ class ItemBmdEditor:
         with open(bmd_path, "rb") as f:
             data = bytearray(f.read())
 
+        header = self._detectar_header(bytes(data))
         for idx, nome in itens.items():
-            nome_start = idx * self.STRUCT_SIZE + self.NOME_OFFSET
+            nome_start = header + idx * self.STRUCT_SIZE + self.NOME_OFFSET
             if nome_start + self.NOME_LEN > len(data):
                 continue
             nome_bytes = nome.encode("latin-1", errors="replace")[:self.NOME_LEN]
