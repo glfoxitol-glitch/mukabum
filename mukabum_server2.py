@@ -58,7 +58,8 @@ def get_game_masters():
             if s and not s.startswith('//'):
                 parts = s.split()
                 if parts:
-                    gms.append(parts[0])
+                    if parts[0].lower() not in ('end', 'start') and not parts[0].startswith('['):
+                        gms.append(parts[0].strip('"'))
     return gms
 
 def add_game_master(account):
