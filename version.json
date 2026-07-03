@@ -1,6 +1,6 @@
 {
-  "version": "1.0.1",
-  "date": "2026-07-03",
-  "download_url": "https://github.com/glfoxitol-glitch/mukabum/archive/refs/heads/main.zip",
-  "changelog": "Correcoes de estabilidade"
+  "version": "v1.0.2",
+  "date": "2026-07-03 03:20",
+  "download_url": "https://github.com/glfoxitol-glitch/mukabum/releases/tag/v1.0.2",
+  "changelog": "Novo sistema de resets e balanceamento PvP"
 }
