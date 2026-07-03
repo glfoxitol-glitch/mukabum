@@ -259,3 +259,31 @@ if __name__ == "__main__":
     print("\nRelatorio:")
     import json
     print(json.dumps(relatorio_completo(), indent=2, ensure_ascii=False))
+
+
+# ===== GAMESERVER CS =====
+
+def get_cs_info():
+    cfg = read_ini(PATHS['cs_common']).get('GameServerInfo', {})
+    return {
+        'nome': cfg.get('ServerName'),
+        'porta': cfg.get('ServerPort'),
+        'code': cfg.get('ServerCode'),
+        'max_players': cfg.get('ServerMaxUserNumber'),
+        'lock': cfg.get('ServerLock'),
+    }
+
+def set_cs_lock(lock=True):
+    return set_ini_value(PATHS['cs_common'], 'ServerLock', '1' if lock else '0')
+
+def set_cs_max_players(n):
+    return set_ini_value(PATHS['cs_common'], 'ServerMaxUserNumber', str(n))
+
+def set_cs_value(param, value):
+    return set_ini_value(PATHS['cs_common'], param, str(value))
+
+def get_cs_value(param):
+    return get_value('cs_common', param)
+
+def relatorio_cs():
+    return {'cs': get_cs_info(), 'gs': get_server_info()}
