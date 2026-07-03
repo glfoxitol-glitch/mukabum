@@ -50,16 +50,20 @@ def set_notice(text):
 # ===== GAMEMASTER.TXT =====
 
 def get_game_masters():
+    """Retorna lista de GMs do GameMaster.txt com account, name e level"""
     path = rf'{BASE}\Util\GameMaster.txt'
+    import re as _re
     gms = []
     with open(path, 'r', encoding='utf-8', errors='ignore') as f:
         for line in f:
             s = line.strip()
-            if s and not s.startswith('//'):
-                parts = s.split()
-                if parts:
-                    if parts[0].lower() not in ('end', 'start') and not parts[0].startswith('['):
-                        gms.append(parts[0].strip('"'))
+            if not s or s.startswith('//') or s.lower() == 'end':
+                continue
+            names = _re.findall(r'"' + r'([^"]+)' + r'"', s)
+            parts = s.split()
+            if len(names) >= 2:
+                level = parts[-1] if parts[-1].isdigit() else '1'
+                gms.append({'account': names[0], 'name': names[1], 'level': level})
     return gms
 
 def add_game_master(account):
