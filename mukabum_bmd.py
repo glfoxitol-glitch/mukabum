@@ -1,15 +1,15 @@
 """
-mukabum_bmd.py - Integração BmdDec.exe com o Hermes
-Usa AutoHotkey v2 para controlar a GUI do BmdDec
+mukabum_bmd.py - Editor de arquivos BMD do MU Online Season 6 Takumi
+Algoritmo de criptografia descoberto por engenharia reversa do BmdDec.exe
 
-BmdDec.exe: C:\\BmdDec.exe
-AHK v2:     C:\\Program Files\\AutoHotkey\\v2\\AutoHotkey64.exe
+ALGORITMO (Text.bmd / GlobalText):
+  - Magic: "GT" (2 bytes, nao criptografado)
+  - Count: 2 bytes little-endian (nao criptografado)
+  - Header: 22 bytes fixo
+  - Entradas: [4 bytes index LE][4 bytes size LE][size bytes XOR(FC, CF, AB)]
+  - Chave XOR: FC CF AB repetindo, por entrada (sempre comeca em KEY[0])
 
-Estrutura do menu do BmdDec:
-  Decrypt (BMD -> TXT): EX603 > Text.bmd  (clica direto no BMD)
-  Encrypt (TXT -> BMD): EX603 > Encrypt > Text.txt
-
-BMDs suportados:
+BMDs suportados por versao (conforme BmdDec):
   EX603 (24): Text, Item, Skill, Filter, FilterName, BuffEffect, SocketItem, Mix,
                MonsterSkill, Movereq, Minimap, Dialog, ItemSetOption(256), ItemSetType,
                JewelOfHarmonyOption, Gate, ServerList, QuestWords, QuestProgress,
@@ -22,199 +22,169 @@ BMDs suportados:
 """
 
 import os
+import re
 import shutil
-import subprocess
-import time
+import struct
 import logging
 
 logger = logging.getLogger(__name__)
 
-BMDDEC_EXE = r"C:\BmdDec.exe"
-AHK_EXE    = r"C:\Program Files\AutoHotkey\v2\AutoHotkey64.exe"
-AHK_DIR    = r"C:\temp"
-
-BMD_MAP = {
-    "EX603": {
-        "Text.bmd":                  "Text.txt",
-        "Item.bmd":                  "Item.txt",
-        "Skill.bmd":                 "Skill.txt",
-        "Filter.bmd":                "Filter.txt",
-        "FilterName.bmd":            "FilterName.txt",
-        "BuffEffect.bmd":            "BuffEffect.txt",
-        "SocketItem.bmd":            "SocketOption.txt",
-        "Mix.bmd":                   "Mix.txt",
-        "MonsterSkill.bmd":          "MonsterSkill.txt",
-        "Movereq.bmd":               "Movereq.txt",
-        "Minimap.bmd":               "Minimap.txt",
-        "Dialog.bmd":                "Dialog.txt",
-        "ItemSetOption.bmd(256)":    "ItemSetOption.txt",
-        "ItemSetType.bmd":           "ItemSetType.txt",
-        "JewelOfHarmonyOption.bmd":  "JewelOfHarmonyOption.txt",
-        "Gate.bmd":                  "Gate.txt",
-        "ServerList.bmd":            "ServerList.txt",
-        "QuestWords.bmd":            "QuestWords.txt",
-        "QuestProgress.bmd":         "QuestProgress.txt",
-        "ItemAddOption.bmd":         "ItemAddOption.txt",
-        "MasterSkillTreeData.bmd":   "MasterSkillTreeData.txt",
-        "MasterSkillToolTip.bmd":    "MasterSkillToolTip.txt",
-        "ItemToolTip.bmd":           "ItemToolTip.txt",
-        "ItemLevelTooltip.bmd":      "ItemLevelTooltip.txt",
-        "ItemTextTooltip.bmd(1024)": "ItemTextTooltip.txt",
-    },
-    "EX702": {
-        "Item.bmd":                      "Item.txt",
-        "Skill.bmd":                     "Skill.txt",
-        "Mix.bmd":                       "Mix.txt",
-        "PentagramJewelOptionValue.bmd": "PentagramJewelOptionValue.txt",
-        "NpcName.bmd":                   "NpcName.txt",
-        "Serverlist.bmd":                "Serverlist.txt",
-        "InfoTooltipText.bmd":           "InfoTooltipText.txt",
-        "HelpData.bmd":                  "HelpData.txt",
-    },
-    "EX803": {
-        "ArcaBattleScript.bmd": "ArcaBattleScript.txt",
-        "Item.bmd":             "Item.txt",
-        "ItemTRSData.bmd":      "ItemTRSData.txt",
-        "ExcellentOption.bmd":  "ExcellentOption.txt",
-        "Minimap.bmd":          "Minimap.txt",
-        "PentagramOption.bmd":  "PentagramOption.txt",
-    },
-    "EX1202": {
-        "ServerList.bmd": "ServerList.txt",
-        "Item.bmd":       "Item.txt",
-    },
-}
+XOR_KEY = [0xFC, 0xCF, 0xAB]
 
 
-class BmdDec:
-    def __init__(self, exe_path=BMDDEC_EXE, ahk_exe=AHK_EXE):
-        self.exe_path = exe_path
-        self.ahk_exe  = ahk_exe
-        self.work_dir = os.path.dirname(os.path.abspath(exe_path))
+def _xor(dados: bytes) -> bytes:
+    return bytes([b ^ XOR_KEY[i % 3] for i, b in enumerate(dados)])
 
-        if not os.path.exists(exe_path):
-            raise FileNotFoundError(f"BmdDec.exe nao encontrado: {exe_path}")
-        if not os.path.exists(ahk_exe):
-            raise FileNotFoundError(f"AutoHotkey nao encontrado: {ahk_exe}")
 
-        os.makedirs(AHK_DIR, exist_ok=True)
+class BmdEditor:
+    """Editor de BMD puro Python - sem BmdDec.exe, sem AHK, sem GUI."""
 
-    def _gerar_ahk_decrypt(self, versao, bmd_name, bmd_path):
-        """AHK v2 para decrypt: EX603 > Text.bmd > seleciona arquivo > Enter"""
-        ahk_path = os.path.join(AHK_DIR, "bmddec_decrypt.ahk")
-        script = (
-            "; BmdDec decrypt - " + versao + "/" + bmd_name + "\n"
-            "#Requires AutoHotkey v2.0\n"
-            "\n"
-            "Run \"" + self.exe_path + "\"\n"
-            "Sleep 3000\n"
-            "WinActivate \"BmdDec\"\n"
-            "Sleep 2000\n"
-            "WinMenuSelectItem \"BmdDec\",,\"" + versao + "\",\"" + bmd_name + "\"\n"
-            "Sleep 5000\n"
-            "Send \"" + bmd_path.replace("\\", "\\\\") + "\"\n"
-            "Send \"{Enter}\"\n"
-            "Sleep 4000\n"
-            "WinClose \"BmdDec\"\n"
-        )
-        with open(ahk_path, "w", encoding="utf-8") as f:
-            f.write(script)
-        return ahk_path
+    def read(self, bmd_path: str) -> dict:
+        """Le um BMD e retorna {index: string}."""
+        with open(bmd_path, "rb") as f:
+            data = f.read()
 
-    def _gerar_ahk_encrypt(self, versao, bmd_name, txt_path):
-        """AHK v2 para encrypt: EX603 > Encrypt > Text.txt > seleciona arquivo > Enter"""
-        txt_name = BMD_MAP[versao][bmd_name]
-        ahk_path = os.path.join(AHK_DIR, "bmddec_encrypt.ahk")
-        script = (
-            "; BmdDec encrypt - " + versao + "/" + bmd_name + "\n"
-            "#Requires AutoHotkey v2.0\n"
-            "\n"
-            "Run \"" + self.exe_path + "\"\n"
-            "Sleep 3000\n"
-            "WinActivate \"BmdDec\"\n"
-            "Sleep 2000\n"
-            "WinMenuSelectItem \"BmdDec\",,\"" + versao + "\",\"Encrypt\",\"" + txt_name + "\"\n"
-            "Sleep 5000\n"
-            "Send \"" + txt_path.replace("\\", "\\\\") + "\"\n"
-            "Send \"{Enter}\"\n"
-            "Sleep 4000\n"
-            "WinClose \"BmdDec\"\n"
-        )
-        with open(ahk_path, "w", encoding="utf-8") as f:
-            f.write(script)
-        return ahk_path
+        magic = data[0:2]
+        if magic != b"GT":
+            raise ValueError(f"Magic invalido: {magic!r} — esperado b'GT'")
 
-    def _rodar_ahk(self, ahk_path, timeout=30):
-        result = subprocess.run(
-            [self.ahk_exe, ahk_path],
-            timeout=timeout,
-            capture_output=True
-        )
-        time.sleep(2)
-        return result
+        count = struct.unpack("<H", data[2:4])[0]
+        logger.info(f"[BmdEditor] Lendo {bmd_path}: {count} strings")
 
-    def decrypt(self, versao, bmd_name, bmd_path):
-        versao = versao.upper()
-        self._validar(versao, bmd_name)
-        ahk_path = self._gerar_ahk_decrypt(versao, bmd_name, bmd_path)
-        self._rodar_ahk(ahk_path)
-        txt_name = BMD_MAP[versao][bmd_name]
-        txt_path = os.path.join(self.work_dir, txt_name)
-        if not os.path.exists(txt_path):
-            raise FileNotFoundError(f"TXT nao gerado. Esperado: {txt_path}")
-        logger.info(f"[BmdDec] Decrypt OK: {bmd_name} -> {txt_path}")
+        strings = {}
+        offset = 22
+
+        for _ in range(count):
+            if offset + 8 > len(data):
+                break
+            idx  = struct.unpack("<I", data[offset:offset+4])[0]
+            size = struct.unpack("<I", data[offset+4:offset+8])[0]
+            dados = data[offset+8:offset+8+size]
+            texto = _xor(dados).rstrip(b"\x00").decode("latin-1", errors="replace")
+            strings[idx] = texto
+            offset += 8 + size
+
+        logger.info(f"[BmdEditor] {len(strings)} strings lidas")
+        return strings
+
+    def write(self, bmd_path: str, strings: dict, backup: bool = True) -> str:
+        """Salva {index: string} como arquivo BMD."""
+        with open(bmd_path, "rb") as f:
+            original = f.read()
+
+        header = original[0:22]
+        count  = len(strings)
+        header = header[0:2] + struct.pack("<H", count) + header[4:]
+
+        entradas = bytearray()
+        for idx in sorted(strings.keys()):
+            texto = strings[idx]
+            dados_raw = texto.encode("latin-1", errors="replace") + b"\x00"
+            dados_enc = _xor(dados_raw)
+            entradas += struct.pack("<I", idx)
+            entradas += struct.pack("<I", len(dados_enc))
+            entradas += dados_enc
+
+        novo_bmd = header + bytes(entradas)
+
+        if backup and os.path.exists(bmd_path):
+            shutil.copy2(bmd_path, bmd_path + ".bak")
+            logger.info(f"[BmdEditor] Backup: {bmd_path}.bak")
+
+        with open(bmd_path, "wb") as f:
+            f.write(novo_bmd)
+
+        logger.info(f"[BmdEditor] Salvo: {bmd_path} ({len(novo_bmd)} bytes, {count} strings)")
+        return bmd_path
+
+    def editar(self, bmd_path: str, funcao_edicao, bmd_destino: str = None) -> str:
+        """Fluxo completo: le BMD, aplica funcao_edicao({index: str}), salva."""
+        strings = self.read(bmd_path)
+        strings = funcao_edicao(strings)
+        return self.write(bmd_destino or bmd_path, strings)
+
+    def exportar_txt(self, bmd_path: str, txt_path: str = None) -> str:
+        """Exporta BMD para TXT no mesmo formato do BmdDec."""
+        strings = self.read(bmd_path)
+        if txt_path is None:
+            txt_path = os.path.splitext(bmd_path)[0] + ".txt"
+        linhas = [f'{idx} "{strings[idx]}"' for idx in sorted(strings.keys())]
+        with open(txt_path, "w", encoding="utf-8") as f:
+            f.write("\r\n".join(linhas) + "\r\n")
+        logger.info(f"[BmdEditor] TXT exportado: {txt_path}")
         return txt_path
 
-    def encrypt(self, versao, bmd_name, txt_path, bmd_destino=None):
-        versao = versao.upper()
-        self._validar(versao, bmd_name)
-        ahk_path = self._gerar_ahk_encrypt(versao, bmd_name, txt_path)
-        self._rodar_ahk(ahk_path)
-        bmd_gerado = os.path.join(self.work_dir, bmd_name.split("(")[0])
-        if not os.path.exists(bmd_gerado):
-            raise FileNotFoundError(f"BMD nao gerado: {bmd_gerado}")
-        if bmd_destino and bmd_destino != bmd_gerado:
-            if os.path.exists(bmd_destino):
-                shutil.copy2(bmd_destino, bmd_destino + ".bak")
-            shutil.copy2(bmd_gerado, bmd_destino)
-        logger.info(f"[BmdDec] Encrypt OK -> {bmd_name}")
-        return bmd_destino or bmd_gerado
+    def importar_txt(self, txt_path: str, bmd_path: str) -> str:
+        """Importa TXT (formato BmdDec) e salva como BMD."""
+        strings = {}
+        with open(txt_path, "r", encoding="utf-8", errors="replace") as f:
+            for line in f:
+                m = re.match(r'^(\d+)\s+"(.*)"', line.strip())
+                if m:
+                    strings[int(m.group(1))] = m.group(2)
+        logger.info(f"[BmdEditor] {len(strings)} strings importadas de {txt_path}")
+        return self.write(bmd_path, strings)
 
-    def editar_bmd(self, versao, bmd_name, bmd_path, funcao_edicao, bmd_destino=None):
-        txt_path = self.decrypt(versao, bmd_name, bmd_path)
-        conteudo = self.read_txt(txt_path)
-        novo     = funcao_edicao(conteudo)
-        self.write_txt(txt_path, novo)
-        return self.encrypt(versao, bmd_name, txt_path, bmd_destino or bmd_path)
+    def get(self, bmd_path: str, index: int) -> str:
+        """Retorna uma string pelo indice."""
+        return self.read(bmd_path).get(index, "")
 
-    def read_txt(self, txt_path):
-        for enc in ["utf-8-sig", "utf-8", "latin-1", "cp1252"]:
-            try:
-                with open(txt_path, "r", encoding=enc) as f:
-                    return f.read()
-            except (UnicodeDecodeError, LookupError):
-                continue
-        raise UnicodeDecodeError(f"Nao foi possivel ler: {txt_path}")
+    def set(self, bmd_path: str, index: int, novo_texto: str) -> str:
+        """Altera uma string pelo indice e salva."""
+        strings = self.read(bmd_path)
+        strings[index] = novo_texto
+        return self.write(bmd_path, strings)
 
-    def write_txt(self, txt_path, conteudo, encoding="utf-8"):
-        with open(txt_path, "w", encoding=encoding) as f:
-            f.write(conteudo)
+    def buscar(self, bmd_path: str, termo: str, case_sensitive: bool = False) -> dict:
+        """Busca strings que contenham um termo. Retorna {index: string}."""
+        strings = self.read(bmd_path)
+        if not case_sensitive:
+            termo = termo.lower()
+        return {
+            idx: txt for idx, txt in strings.items()
+            if termo in (txt if case_sensitive else txt.lower())
+        }
 
-    def _validar(self, versao, bmd_name):
-        if versao not in BMD_MAP:
-            raise ValueError(f"Versao invalida: {versao}. Use: {list(BMD_MAP.keys())}")
-        if bmd_name not in BMD_MAP[versao]:
-            raise ValueError(f"BMD \'{bmd_name}\' nao existe em {versao}.")
+    def substituir(self, bmd_path: str, de: str, para: str) -> int:
+        """Substitui todas as ocorrencias em todas as strings. Retorna count."""
+        strings = self.read(bmd_path)
+        count = 0
+        for idx, txt in strings.items():
+            novo = txt.replace(de, para)
+            if novo != txt:
+                strings[idx] = novo
+                count += 1
+        if count > 0:
+            self.write(bmd_path, strings)
+        logger.info(f"[BmdEditor] {count} substituicoes feitas")
+        return count
 
-    def relatorio(self):
-        linhas = ["=== BMDs Suportados (BmdDec) ===\n"]
-        for versao, bmds in BMD_MAP.items():
-            linhas.append(f"\n[{versao}] - {len(bmds)} arquivos:")
-            for bmd, txt in bmds.items():
-                linhas.append(f"  {bmd:45s} -> {txt}")
-        return "\n".join(linhas)
+    def relatorio(self, bmd_path: str) -> str:
+        """Resumo do BMD."""
+        strings = self.read(bmd_path)
+        indices = sorted(strings.keys())
+        primeiras = "\n".join(f"  [{idx}] {strings[idx][:80]}" for idx in indices[:5])
+        return (
+            f"Arquivo: {bmd_path}\n"
+            f"Total de strings: {len(strings)}\n"
+            f"Indice minimo: {min(indices)}\n"
+            f"Indice maximo: {max(indices)}\n"
+            f"\nPrimeiras 5 strings:\n{primeiras}"
+        )
+
+
+_editor = BmdEditor()
+read_bmd   = _editor.read
+write_bmd  = _editor.write
+editar_bmd = _editor.editar
+buscar_bmd = _editor.buscar
+get_bmd    = _editor.get
+set_bmd    = _editor.set
 
 
 if __name__ == "__main__":
-    bmd = BmdDec()
-    print(bmd.relatorio())
+    import sys
+    if len(sys.argv) > 1:
+        print(BmdEditor().relatorio(sys.argv[1]))
+    else:
+        print("Uso: python mukabum_bmd.py <arquivo.bmd>")
