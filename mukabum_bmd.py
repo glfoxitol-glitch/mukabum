@@ -1,9 +1,9 @@
 """
 mukabum_bmd.py - Integração BmdDec.exe com o Hermes
-Usa AutoHotkey para controlar a GUI do BmdDec (32-bit) a partir do Python (64-bit)
+Usa AutoHotkey v2 para controlar a GUI do BmdDec via nome de menu (sem coordenadas)
 
 BmdDec.exe: C:\BmdDec.exe
-AHK:        C:\Program Files\AutoHotkey\AutoHotkey.exe
+AHK v2:     C:\Program Files\AutoHotkey\v2\AutoHotkey64.exe
 
 BMDs suportados:
   EX603 (24): Text, Item, Skill, Filter, FilterName, BuffEffect, SocketItem, Mix,
@@ -25,12 +25,10 @@ import logging
 
 logger = logging.getLogger(__name__)
 
-# Caminho do BmdDec e AHK
 BMDDEC_EXE = r"C:\BmdDec.exe"
-AHK_EXE    = r"C:\Program Files\AutoHotkey\AutoHotkey.exe"
+AHK_EXE    = r"C:\Program Files\AutoHotkey\v2\AutoHotkey64.exe"
 AHK_DIR    = r"C:\temp"
 
-# Mapeamento BMD → TXT por versão
 BMD_MAP = {
     "EX603": {
         "Text.bmd":                  "Text.txt",
@@ -83,43 +81,12 @@ BMD_MAP = {
     },
 }
 
-# Índice do menu de cada BMD (posição no submenu Decrypt/Encrypt)
-# Ordem exata conforme aparece no BmdDec
-MENU_INDEX = {
-    "EX603": {
-        "Text.bmd": 1, "Item.bmd": 2, "Skill.bmd": 3, "Filter.bmd": 4,
-        "FilterName.bmd": 5, "BuffEffect.bmd": 6, "SocketItem.bmd": 7,
-        "Mix.bmd": 8, "MonsterSkill.bmd": 9, "Movereq.bmd": 10,
-        "Minimap.bmd": 11, "Dialog.bmd": 12, "ItemSetOption.bmd(256)": 13,
-        "ItemSetType.bmd": 14, "JewelOfHarmonyOption.bmd": 15, "Gate.bmd": 16,
-        "ServerList.bmd": 17, "QuestWords.bmd": 18, "QuestProgress.bmd": 19,
-        "ItemAddOption.bmd": 20, "MasterSkillTreeData.bmd": 21,
-        "MasterSkillToolTip.bmd": 22, "ItemToolTip.bmd": 23,
-        "ItemLevelTooltip.bmd": 24, "ItemTextTooltip.bmd(1024)": 25,
-    },
-    "EX702": {
-        "Item.bmd": 1, "Skill.bmd": 2, "Mix.bmd": 3,
-        "PentagramJewelOptionValue.bmd": 4, "NpcName.bmd": 5,
-        "Serverlist.bmd": 6, "InfoTooltipText.bmd": 7, "HelpData.bmd": 8,
-    },
-    "EX803": {
-        "ArcaBattleScript.bmd": 1, "Item.bmd": 2, "ItemTRSData.bmd": 3,
-        "ExcellentOption.bmd": 4, "Minimap.bmd": 5, "PentagramOption.bmd": 6,
-    },
-    "EX1202": {
-        "ServerList.bmd": 1, "Item.bmd": 2,
-    },
-}
-
-# Índice do menu principal (EX603=1, EX702=2, EX803=3, EX1202=4)
-VERSAO_INDEX = {"EX603": 1, "EX702": 2, "EX803": 3, "EX1202": 4}
-
 
 class BmdDec:
     def __init__(self, exe_path: str = BMDDEC_EXE, ahk_exe: str = AHK_EXE):
         self.exe_path = exe_path
         self.ahk_exe  = ahk_exe
-        self.work_dir = os.path.dirname(exe_path) or "C:\\"
+        self.work_dir = os.path.dirname(os.path.abspath(exe_path))
 
         if not os.path.exists(exe_path):
             raise FileNotFoundError(f"BmdDec.exe não encontrado: {exe_path}")
@@ -129,71 +96,65 @@ class BmdDec:
         os.makedirs(AHK_DIR, exist_ok=True)
 
     def _gerar_ahk(self, versao: str, bmd_name: str, operacao: str, bmd_local: str) -> str:
-        """Gera script AHK para controlar o BmdDec via menu."""
-        versao_idx = VERSAO_INDEX[versao]
-        bmd_idx    = MENU_INDEX[versao][bmd_name]
+        """
+        Gera script AHK v2 usando WinMenuSelectItem — mesma abordagem dos reloads AHK.
+        Navega pelo menu pelo nome exato do item, sem coordenadas.
+        """
+        # Nome do submenu: "Decrypt" ou "Encrypt"
+        submenu = "Decrypt" if operacao == "decrypt" else "Encrypt"
 
-        # Monta os downs para navegar até o item correto
-        # Menu principal: EX603, EX702, EX803, EX1202
-        # Dentro de cada: Decrypt (1º item) ou Encrypt (2º item)
-        # Depois os BMDs na ordem
+        # Nome do BMD no menu (sem sufixo de tamanho como (256) ou (1024))
+        bmd_menu = bmd_name
 
-        # Operacao: decrypt = primeiro submenu, encrypt = segundo submenu
-        op_down = 1 if operacao == "decrypt" else 2
+        # Caminho do arquivo a ser selecionado no diálogo
+        bmd_local_win = bmd_local.replace("/", "\\")
 
-        # Downs para chegar no menu da versão
-        versao_downs = "\n".join(["Send, {Down}"] * (versao_idx - 1)) if versao_idx > 1 else ""
-
-        # Downs para chegar em Decrypt ou Encrypt
-        op_downs = "\n".join(["Send, {Down}"] * (op_down - 1)) if op_down > 1 else ""
-
-        # Downs para chegar no BMD específico
-        bmd_downs = "\n".join(["Send, {Down}"] * (bmd_idx - 1)) if bmd_idx > 1 else ""
-
-        ahk_script = f"""
-; BmdDec automator - {operacao} {versao}/{bmd_name}
-#NoEnv
-SetWorkingDir, {self.work_dir}
+        ahk_script = f"""; BmdDec automator v2 - {operacao} {versao}/{bmd_name}
+#Requires AutoHotkey v2.0
 
 ; Inicia o BmdDec
-Run, {self.exe_path}
-WinWait, BmdDec,, 10
-WinActivate, BmdDec
-Sleep, 1500
+Run "{self.exe_path}"
+WinWait "BmdDec",, 10
+WinActivate "BmdDec"
+Sleep 1500
 
-; Coloca o arquivo no campo File
-ControlSetText, Edit1, {bmd_local}, BmdDec
-Sleep, 500
+; Seleciona o menu pelo nome exato: Versao > Decrypt/Encrypt > BMD
+WinMenuSelectItem "BmdDec",, "{versao}", "{submenu}", "{bmd_menu}"
+Sleep 1000
 
-; Abre o menu da versão ({versao})
-Send, !{self._versao_letra(versao)}
-Sleep, 600
-
-; Navega até Decrypt ou Encrypt
-{op_downs}
-Send, {{Right}}
-Sleep, 400
-
-; Navega até o BMD ({bmd_name} = posição {bmd_idx})
-{bmd_downs}
-Send, {{Enter}}
-Sleep, 3000
+; Aguarda a janela de abrir arquivo aparecer
+WinWait "Abrir",, 5
+if WinExist("Abrir") {{
+    WinActivate "Abrir"
+    Sleep 500
+    ; Digita o caminho completo do arquivo no campo de nome
+    ControlSetText "{bmd_local_win}", "Edit1", "Abrir"
+    Sleep 300
+    ; Pressiona Enter para confirmar
+    ControlSend "{{Enter}}", "Edit1", "Abrir"
+    Sleep 4000
+}} else {{
+    ; Tenta com nome em inglês (Open)
+    WinWait "Open",, 3
+    if WinExist("Open") {{
+        WinActivate "Open"
+        Sleep 500
+        ControlSetText "{bmd_local_win}", "Edit1", "Open"
+        Sleep 300
+        ControlSend "{{Enter}}", "Edit1", "Open"
+        Sleep 4000
+    }}
+}}
 
 ; Fecha o BmdDec
-WinClose, BmdDec
+WinClose "BmdDec"
 """
         ahk_path = os.path.join(AHK_DIR, f"bmddec_{operacao}.ahk")
         with open(ahk_path, "w", encoding="utf-8") as f:
             f.write(ahk_script)
         return ahk_path
 
-    def _versao_letra(self, versao: str) -> str:
-        """Retorna a letra do menu Alt+? para cada versão."""
-        # Alt+E = EX603, Alt+7 = EX702, Alt+8 = EX803, Alt+1 = EX1202
-        mapa = {"EX603": "e", "EX702": "7", "EX803": "8", "EX1202": "1"}
-        return mapa.get(versao, "e")
-
-    def _rodar_ahk(self, ahk_path: str, timeout: int = 15):
+    def _rodar_ahk(self, ahk_path: str, timeout: int = 20):
         """Executa o script AHK e aguarda conclusão."""
         result = subprocess.run(
             [self.ahk_exe, ahk_path],
@@ -214,30 +175,19 @@ WinClose, BmdDec
         versao = versao.upper()
         self._validar(versao, bmd_name)
 
-        # Copia BMD para pasta de trabalho do BmdDec
-        bmd_local = os.path.join(self.work_dir, bmd_name.split("(")[0])
-        shutil.copy2(bmd_path, bmd_local)
-        logger.info(f"[BmdDec] BMD copiado para: {bmd_local}")
-
-        # Gera e roda o AHK
-        ahk_path = self._gerar_ahk(versao, bmd_name, "decrypt", bmd_local)
+        # Roda o AHK passando o caminho original do BMD
+        ahk_path = self._gerar_ahk(versao, bmd_name, "decrypt", bmd_path)
         self._rodar_ahk(ahk_path)
 
-        # Localiza o TXT gerado
+        # TXT gerado na pasta do BmdDec.exe
         txt_name = BMD_MAP[versao][bmd_name]
         txt_path = os.path.join(self.work_dir, txt_name)
 
         if not os.path.exists(txt_path):
-            # Tenta na pasta do BMD original
-            txt_path2 = os.path.join(os.path.dirname(bmd_path), txt_name)
-            if os.path.exists(txt_path2):
-                txt_path = txt_path2
-            else:
-                raise FileNotFoundError(
-                    f"TXT não gerado. Verificar:\n"
-                    f"  {txt_path}\n"
-                    f"  {txt_path2}"
-                )
+            raise FileNotFoundError(
+                f"TXT não gerado. Esperado em: {txt_path}\n"
+                f"Verifique se o BmdDec suporta '{bmd_name}' na versão {versao}."
+            )
 
         logger.info(f"[BmdDec] Decrypt OK: {bmd_name} → {txt_path}")
         return txt_path
@@ -247,30 +197,24 @@ WinClose, BmdDec
         versao = versao.upper()
         self._validar(versao, bmd_name)
 
-        # Copia TXT para pasta de trabalho
-        txt_name  = BMD_MAP[versao][bmd_name]
-        txt_local = os.path.join(self.work_dir, txt_name)
-        if txt_path != txt_local:
-            shutil.copy2(txt_path, txt_local)
-
-        # Gera e roda o AHK
-        ahk_path = self._gerar_ahk(versao, bmd_name, "encrypt", txt_local)
+        # Roda o AHK passando o TXT
+        ahk_path = self._gerar_ahk(versao, bmd_name, "encrypt", txt_path)
         self._rodar_ahk(ahk_path)
 
-        # Localiza o BMD gerado
+        # BMD gerado na pasta do BmdDec.exe
         bmd_gerado = os.path.join(self.work_dir, bmd_name.split("(")[0])
 
         if not os.path.exists(bmd_gerado):
             raise FileNotFoundError(f"BMD não gerado: {bmd_gerado}")
 
-        # Copia para destino e faz backup
+        # Copia para destino com backup
         if bmd_destino and bmd_destino != bmd_gerado:
             if os.path.exists(bmd_destino):
                 shutil.copy2(bmd_destino, bmd_destino + ".bak")
                 logger.info(f"[BmdDec] Backup: {bmd_destino}.bak")
             shutil.copy2(bmd_gerado, bmd_destino)
 
-        logger.info(f"[BmdDec] Encrypt OK: {txt_name} → {bmd_name}")
+        logger.info(f"[BmdDec] Encrypt OK → {bmd_name}")
         return bmd_destino or bmd_gerado
 
     def editar_bmd(self, versao: str, bmd_name: str, bmd_path: str,
@@ -288,14 +232,14 @@ WinClose, BmdDec
                            r"C:\\takumi\\CLIENT\\Data\\Local\\Por\\Item.bmd",
                            editar)
         """
-        txt_path    = self.decrypt(versao, bmd_name, bmd_path)
-        conteudo    = self.read_txt(txt_path)
-        novo        = funcao_edicao(conteudo)
+        txt_path = self.decrypt(versao, bmd_name, bmd_path)
+        conteudo = self.read_txt(txt_path)
+        novo     = funcao_edicao(conteudo)
         self.write_txt(txt_path, novo)
         return self.encrypt(versao, bmd_name, txt_path, bmd_destino or bmd_path)
 
     def read_txt(self, txt_path: str) -> str:
-        """Lê TXT descriptografado com detecção automática de encoding."""
+        """Lê TXT com detecção automática de encoding."""
         for enc in ["utf-8-sig", "utf-8", "latin-1", "cp1252"]:
             try:
                 with open(txt_path, "r", encoding=enc) as f:
