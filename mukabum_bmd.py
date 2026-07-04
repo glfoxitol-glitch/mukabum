@@ -526,6 +526,23 @@ class BmdEditor:
 
     def read_filter(self, bmd_path):       return self._parse_xor_bmd(bmd_path)
     def read_filter_name(self, bmd_path):  return self._parse_xor_bmd(bmd_path)
+    def read_movereq(self, bmd_path):
+        import os
+        if not os.path.exists(bmd_path): return []
+        with open(bmd_path, 'rb') as f: data = f.read()
+        xor = [0xAB, 0xFC, 0xCF]
+        dec = bytearray(len(data))
+        for i in range(len(data)): dec[i] = data[i] ^ xor[i % 3]
+        import re
+        texto = dec.decode('latin-1', errors='replace')
+        itens = []
+        for m in re.finditer(r'(?:^|[\x00-\x1F])([A-Z][a-zA-Z\s]{4,60}?)(?:\x00)', texto):
+            nome = m.group(1).strip()
+            if nome and len(nome) >= 4:
+                if any(x in nome for x in ['dW', 'W3', 'VdW']): continue
+                if re.match(r'^[A-Z][a-z]{1,2}$', nome): continue
+                itens.append({"index": len(itens), "name": nome})
+        return itens
     # ─── BuffEffect.bmd ────────────────────────────────
     def read_buff_effect(self, bmd_path):
         """Le BuffEffect.bmd — struct de tamanho fixo com XOR FC CF AB.
