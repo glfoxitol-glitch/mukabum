@@ -211,6 +211,13 @@ class ItemBmdEditor:
     def _enc_byte(self, plain_byte: int, file_offset: int) -> int:
         return plain_byte ^ XOR_KEY[file_offset % 3]
 
+    def _detectar_header(self, data: bytes) -> int:
+        """Detecta automaticamente o tamanho do header do Item.bmd (0 ou 32 bytes)."""
+        for header in [0, 4, 8, 12, 16, 20, 24, 28, 32, 64]:
+            if len(data) > header and (len(data) - header) % self.STRUCT_SIZE == 0:
+                return header
+        return 0
+
     def read(self, bmd_path: str) -> dict:
         """
         Lê Item.bmd e retorna {index: nome_string}.
@@ -224,12 +231,13 @@ class ItemBmdEditor:
         with open(bmd_path, "rb") as f:
             data = f.read()
 
-        total = len(data) // self.STRUCT_SIZE
-        logger.info(f"[ItemBmd] Lendo {bmd_path}: {total} itens")
+        header = self._detectar_header(data)
+        total  = (len(data) - header) // self.STRUCT_SIZE
+        logger.info(f"[ItemBmd] Lendo {bmd_path}: header={header}, {total} itens")
 
         itens = {}
         for i in range(total):
-            nome_start = i * self.STRUCT_SIZE + self.NOME_OFFSET
+            nome_start = header + i * self.STRUCT_SIZE + self.NOME_OFFSET
             nome_enc = data[nome_start:nome_start+self.NOME_LEN]
             nome_dec = bytes([
                 self._dec_byte(b, nome_start + j)
