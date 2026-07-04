@@ -939,6 +939,89 @@ class BmdEditor:
                     monsters.append({'name': m.group(1)})
         return monsters
 
+    # ─── JewelOfHarmonySmelt.bmd ────────────────────
+    def read_jewel_harmony_smelt(self, bmd_path):
+        if not os.path.exists(bmd_path): return []
+        with open(bmd_path, 'rb') as f: d = f.read()
+        xor=[0xFC,0xCF,0xAB]; dec=bytearray(len(d))
+        for i in range(len(d)): dec[i]=d[i]^xor[i%3]
+        import re
+        texto=dec.decode('latin-1',errors='replace')
+        itens=[]
+        for s in re.findall(r'[\x20-\x7E]{4,}',texto):
+            if any(c.isalpha() for c in s) and 'dW' not in s and len(s)>3:
+                if s not in [x['name'] for x in itens]:
+                    itens.append({'index':len(itens),'name':s})
+        return itens
+
+    # ─── ServerList.bmd ─────────────────────────────
+    def read_server_list(self, bmd_path):
+        if not os.path.exists(bmd_path): return []
+        with open(bmd_path, 'rb') as f: d = f.read()
+        xor=[0xFC,0xCF,0xAB]; dec=bytearray(len(d))
+        for i in range(len(d)): dec[i]=d[i]^xor[i%3]
+        import re
+        texto=dec.decode('latin-1',errors='replace')
+        strs=re.findall(r'[\x20-\x7E]{5,}',texto)
+        return [s for s in strs if any(c.isalpha() for c in s) and 'dW' not in s]
+
+    # ─── Quest.bmd ─────────────────────────────────
+    def read_quest(self, bmd_path):
+        if not os.path.exists(bmd_path): return []
+        with open(bmd_path, 'rb') as f: d = f.read()
+        xor=[0xAB,0xFC,0xCF]; dec=bytearray(len(d))
+        for i in range(len(d)): dec[i]=d[i]^xor[i%3]
+        import re
+        texto=dec.decode('latin-1',errors='replace')
+        itens=[]
+        for m in re.finditer(r'(?:^|[\x00-\x1F])([A-Z][a-zA-Z\s]{4,60}?)(?:\x00)', texto):
+            nome=m.group(1).strip()
+            if nome and len(nome)>=4 and 'W3' not in nome:
+                if nome not in [x['name'] for x in itens]:
+                    itens.append({'index':len(itens),'name':nome})
+        return itens
+
+    # ─── QuestProgress.bmd ─────────────────────────
+    def read_quest_progress(self, bmd_path):
+        if not os.path.exists(bmd_path): return []
+        with open(bmd_path, 'rb') as f: d = f.read()
+        xor=[0xFC,0xCF,0xAB]; dec=bytearray(len(d))
+        for i in range(len(d)): dec[i]=d[i]^xor[i%3]
+        import re
+        texto=dec.decode('latin-1',errors='replace')
+        itens=[]
+        for s in re.findall(r'[\x20-\x7E]{5,}',texto):
+            if any(c.isalpha() for c in s) and 'dW' not in s and 'W3' not in s and len(s)>4:
+                if s not in [x['text'] for x in itens]:
+                    itens.append({'index':len(itens),'text':s})
+        return itens
+
+    # ─── credit.bmd ────────────────────────────────
+    def read_credit(self, bmd_path):
+        if not os.path.exists(bmd_path): return []
+        with open(bmd_path, 'rb') as f: d = f.read()
+        xor=[0xFC,0xCF,0xAB]; dec=bytearray(len(d))
+        for i in range(len(d)): dec[i]=d[i]^xor[i%3]
+        import re
+        texto=dec.decode('latin-1',errors='replace')
+        strs=re.findall(r'[\x20-\x7E]{5,}',texto)
+        return [s for s in strs if any(c.isalpha() for c in s) and 'dW' not in s]
+
+    # ─── NPCDialogue.bmd ──────────────────────────
+    def read_npc_dialogue(self, bmd_path):
+        if not os.path.exists(bmd_path): return []
+        with open(bmd_path, 'rb') as f: d = f.read()
+        xor=[0xFC,0xCF,0xAB]; dec=bytearray(len(d))
+        for i in range(len(d)): dec[i]=d[i]^xor[i%3]
+        import re
+        texto=dec.decode('latin-1',errors='replace')
+        itens=[]
+        for s in re.findall(r'[\x20-\x7E]{5,}',texto):
+            if any(c.isalpha() for c in s) and 'dW' not in s and 'W3' not in s and len(s)>4:
+                if s not in [x['text'] for x in itens]:
+                    itens.append({'index':len(itens),'text':s})
+        return itens
+
 
 _e = BmdEditor()
 read_text = _e.read_text; write_text = _e.write_text
