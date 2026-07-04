@@ -911,6 +911,34 @@ class BmdEditor:
         texto=dec.decode('latin-1',errors='replace')
         return [{'index':i,'text':s} for i,s in enumerate(set(re.findall(r'[\x20-\x7E]{4,}',texto))) if any(c.isalpha() for c in s) and 'dW' not in s]
 
+    def read_mix_txt(self, path=r'C:\takumi\MU_SERVER\Data\Mix\MixSuccessRate.txt'):
+        import os
+        if not os.path.exists(path): return []
+        itens = []
+        with open(path, 'r', encoding='utf-8', errors='ignore') as f:
+            for linha in f:
+                linha = linha.strip()
+                if not linha: continue
+                import re
+                m = re.match(r'//--\s*(\d+)\s*=\s*(.+)', linha)
+                if m:
+                    itens.append({'index': int(m.group(1)), 'name': m.group(2).strip()})
+        return itens
+
+    def read_monster_txt(self, path=r'C:\takumi\MU_SERVER\Data\Monster\Monster.txt'):
+        import os
+        if not os.path.exists(path): return []
+        import re
+        monsters = []
+        with open(path, 'r', encoding='utf-8', errors='ignore') as f:
+            for linha in f:
+                linha = linha.strip()
+                if not linha or linha.startswith('//') or linha.lower() == 'end': continue
+                m = re.search(r'"([^"]+)"', linha)
+                if m:
+                    monsters.append({'name': m.group(1)})
+        return monsters
+
 
 _e = BmdEditor()
 read_text = _e.read_text; write_text = _e.write_text
