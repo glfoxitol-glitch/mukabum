@@ -218,6 +218,23 @@ class ItemBmdEditor:
                 return header
         return 0
 
+    def _detectar_nome_offset(self, data: bytes, header: int) -> int:
+        """Detecta o offset do nome dentro da struct testando os primeiros itens."""
+        KEY = [0xFC, 0xCF, 0xAB]
+        total = (len(data) - header) // self.STRUCT_SIZE
+        for nome_off in [176, 374]:
+            validos = 0
+            for i in range(min(10, total)):
+                a = header + i * self.STRUCT_SIZE + nome_off
+                if a + self.NOME_LEN > len(data):
+                    break
+                dec = bytes([data[a+j] ^ KEY[(a+j) % 3] for j in range(self.NOME_LEN)]).rstrip(b"\x00")
+                if dec and all(32 <= b <= 126 for b in dec):
+                    validos += 1
+            if validos >= 5:
+                return nome_off
+        return 176
+
     def read(self, bmd_path: str) -> dict:
         """
         Lê Item.bmd e retorna {index: nome_string}.
@@ -231,13 +248,14 @@ class ItemBmdEditor:
         with open(bmd_path, "rb") as f:
             data = f.read()
 
-        header = self._detectar_header(data)
-        total  = (len(data) - header) // self.STRUCT_SIZE
-        logger.info(f"[ItemBmd] Lendo {bmd_path}: header={header}, {total} itens")
+        header   = self._detectar_header(data)
+        total    = (len(data) - header) // self.STRUCT_SIZE
+        nome_off = self._detectar_nome_offset(data, header)
+        logger.info(f"[ItemBmd] Lendo {bmd_path}: header={header}, nome_off={nome_off}, {total} itens")
 
         itens = {}
         for i in range(total):
-            nome_start = header + i * self.STRUCT_SIZE + self.NOME_OFFSET
+            nome_start = header + i * self.STRUCT_SIZE + nome_off
             nome_enc = data[nome_start:nome_start+self.NOME_LEN]
             nome_dec = bytes([
                 self._dec_byte(b, nome_start + j)
