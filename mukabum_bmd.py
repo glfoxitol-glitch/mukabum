@@ -449,6 +449,452 @@ class BmdEditor:
     def relatorio_item(self, path):  return self.item.relatorio(path)
 
 
+    # ─── Skill.bmd ─────────────────────────────────────
+    def read_skill(self, bmd_path):
+        """Le Skill.bmd — struct de 72 bytes com XOR FC CF AB.
+        Cada registro: [4 bytes header][32 bytes nome][36 bytes dados]
+        Nome comeca no offset ~5 apos 'dW?dW' ou similar."""
+        with open(bmd_path, "rb") as f:
+            data = f.read()
+        xor = [0xFC, 0xCF, 0xAB]
+        dec = bytearray(len(data))
+        for i in range(len(data)):
+            dec[i] = data[i] ^ xor[i % 3]
+        texto = dec.decode('latin-1', errors='replace')
+        import re
+        skills = []
+        # Padrao: dW ou dV seguido de numero, W, depois o nome da skill
+        # Ex: dW1dWLightning|dV2dWTwisting Slash|dW3dWSummon Goblin
+        for m in re.finditer(r'd[WV]\d+d[WV]([A-Z][a-zA-Z\s]{2,40}?)(?:\x00|[^a-zA-Z\s/])', texto):
+            nome = m.group(1).strip()
+            if nome and len(nome) >= 3:
+                # Pular lixo claro
+                if nome in ('WdW', 'MdW', 'EdW', 'dW', 'VdW'): continue
+                if re.match(r'^[A-Z][a-z]{1,2}$', nome): continue
+                skills.append({"index": len(skills), "name": nome, "offset": m.start()})
+        # Segunda passada: capturar nomes mais longos tipo 'Flame Strike Stre' (cortar ' Stre')
+        skills_limpos = []
+        for s in skills:
+            nome = s['name']
+            # Remover sufixos ' Stre', ' Stre', ' Stre' etc
+            nome = re.sub(r'\s+Stre$', '', nome)
+            nome = re.sub(r'\s+Strea?$', '', nome)
+            if nome and len(nome) >= 3:
+                skills_limpos.append({"index": len(skills_limpos), "name": nome, "offset": s['offset']})
+        return skills_limpos
+        return skills
+    # ─── BMDs com XOR FC CF AB (parse generico) ────────────
+    def _parse_xor_bmd(self, bmd_path):
+        """Decodifica BMD com XOR FC CF AB e retorna registros de tamanho fixo."""
+        with open(bmd_path, "rb") as f:
+            data = f.read()
+        xor = [0xFC, 0xCF, 0xAB]
+        dec = bytearray(len(data))
+        for i in range(len(data)):
+            dec[i] = data[i] ^ xor[i % 3]
+        magic = dec[0:4]
+        # Tentar ler count (little-endian) nos bytes 4-8
+        import struct
+        try:
+            count = struct.unpack('<I', bytes(dec[4:8]))[0]
+        except:
+            count = 0
+        if count <= 0 or count > 10000:
+            # Fallback: usar o Item.bmd como referencia (struct de 492 bytes)
+            # Tentar encontrar tamanho de registro pelos nomes
+            import re
+            texto = dec.decode('latin-1', errors='replace')
+            # Extrair strings e guess structure
+            registros = []
+            nomes = re.findall(r'[\x20-\x7E]{4,}', texto)
+            for i, n in enumerate(nomes[:100]):
+                if n.startswith('dW') or n.startswith('W3') or re.match(r'^\d', n):
+                    continue
+                if any(c.isalpha() for c in n) and len(n) > 2:
+                    registros.append({"index": i, "name": n})
+            return registros
+        offset = 8
+        tam = (len(dec) - offset) // count if count > 0 else 0
+        registros = []
+        for i in range(min(count, 100)):
+            inicio = offset + i * tam
+            fim = inicio + tam
+            if fim > len(dec): break
+            bloco = bytes(dec[inicio:fim])
+            registros.append({"index": i, "size": tam, "raw": bloco.hex()[:80]})
+        return registros
+
+    def read_filter(self, bmd_path):       return self._parse_xor_bmd(bmd_path)
+    def read_filter_name(self, bmd_path):  return self._parse_xor_bmd(bmd_path)
+    # ─── BuffEffect.bmd ────────────────────────────────
+    def read_buff_effect(self, bmd_path):
+        """Le BuffEffect.bmd — struct de tamanho fixo com XOR FC CF AB.
+        Extrai nomes de buffs e efeitos."""
+        with open(bmd_path, "rb") as f:
+            data = f.read()
+        xor = [0xFC, 0xCF, 0xAB]
+        dec = bytearray(len(data))
+        for i in range(len(data)):
+            dec[i] = data[i] ^ xor[i % 3]
+        texto = dec.decode('latin-1', errors='replace')
+        import re
+        buffs = []
+        # Padrao similar ao Skill.bmd: sequencias de letras maiusculas com espaco
+        for m in re.finditer(r'(?:^|[\x00-\x1F])([A-Z][a-zA-Z\s]{3,60}?)(?:\x00|\.|[,;]|$)', texto):
+            nome = m.group(1).strip()
+            if len(nome) < 5: continue
+            if re.match(r'^[a-z]\d', nome): continue
+            if nome.startswith('dW') or nome.startswith('W3'): continue
+            if any(c.isdigit() for c in nome) and sum(1 for c in nome if c.isdigit()) > 3: continue
+            if nome in ('Increase Defense', 'Shied'): continue  # nomes cortados
+            if nome not in [b['name'] for b in buffs]:
+                buffs.append({"index": len(buffs), "name": nome, "offset": m.start()})
+        return buffs
+    # ─── SocketItem.bmd ───────────────────────────────
+    def read_socket_item(self, bmd_path):
+        """Le SocketItem.bmd — registros de 60 bytes com XOR FC CF AB."""
+        with open(bmd_path, "rb") as f:
+            data = f.read()
+        xor = [0xFC, 0xCF, 0xAB]
+        dec = bytearray(len(data))
+        for i in range(len(data)):
+            dec[i] = data[i] ^ xor[i % 3]
+        import struct, re
+        count = struct.unpack('<I', bytes(dec[4:8]))[0]
+        tam = 60
+        sockets = []
+        texto = dec.decode('latin-1', errors='replace')
+        # Extrair strings com 4+ chars imprimiveis que comecam com letra
+        for m in re.finditer(r'([(A-Z][\x20-\x7E]{3,}?)(?:\x00)', texto):
+            nome = m.group(1).strip()
+            if nome and len(nome) >= 4 and len(nome) < 80:
+                if re.match(r'^[a-z]\d', nome): continue
+                if nome.startswith('dW') or nome.startswith('W3') or nome.startswith('GdW') or nome.startswith('VdW') or nome.startswith('VD'): continue
+                if any(c.isdigit() for c in nome) and sum(1 for c in nome if c.isdigit()) > len(nome)//3: continue
+                sockets.append({"index": len(sockets), "name": nome, "offset": m.start()})
+        return sockets
+    # ─── JewelOfHarmonyOption.bmd ─────────────────────
+    def read_jewel_harmony_option(self, bmd_path):
+        with open(bmd_path, "rb") as f:
+            data = f.read()
+        xor = [0xFC, 0xCF, 0xAB]
+        dec = bytearray(len(data))
+        for i in range(len(data)):
+            dec[i] = data[i] ^ xor[i % 3]
+        import re
+        texto = dec.decode('latin-1', errors='replace')
+        itens = []
+        for m in re.finditer(r'([A-Z][a-zA-Z\s]{4,50}?)(?:\x00)', texto):
+            nome = m.group(1).strip()
+            if nome and not any(x in nome for x in ['dflt', 'dW', 'W3', 'VdW']):
+                itens.append({"index": len(itens), "name": nome})
+        return itens
+    # ─── JewelOfHarmonySmelt.bmd ─────────────────────
+    def read_jewel_harmony_smelt(self, bmd_path):
+        with open(bmd_path, "rb") as f:
+            data = f.read()
+        xor = [0xFC, 0xCF, 0xAB]
+        dec = bytearray(len(data))
+        for i in range(len(data)):
+            dec[i] = data[i] ^ xor[i % 3]
+        import re
+        texto = dec.decode('latin-1', errors='replace')
+        itens = []
+        for m in re.finditer(r'd[WV]\d+d[WV]([A-Z][a-zA-Z\s]{3,50}?)(?:\x00)', texto):
+            nome = m.group(1).strip()
+            if nome and len(nome) >= 3 and 'WdW' not in nome and 'MdW' not in nome:
+                itens.append({"index": len(itens), "name": nome})
+        return itens
+    # ─── ItemTooltip.bmd ─────────────────────────────
+    def read_item_tooltip(self, bmd_path):
+        with open(bmd_path, "rb") as f:
+            data = f.read()
+        xor = [0xFC, 0xCF, 0xAB]
+        dec = bytearray(len(data))
+        for i in range(len(data)):
+            dec[i] = data[i] ^ xor[i % 3]
+        import re
+        texto = dec.decode('latin-1', errors='replace')
+        itens = []
+        # Extrair strings que parecem nomes de itens (comecam com maiuscula, 3+ letras)
+        # Pular lixo tipo dW3dW3, VdW, etc
+        for m in re.finditer(r'[\x00-\x1F]([A-Z][a-zA-Z\s]{3,60}?)(?:\x00)', texto):
+            nome = m.group(1).strip()
+            if len(nome) < 4: continue
+            if re.match(r'^[A-Z][a-z]{1,2}$', nome): continue
+            if any(x in nome for x in ['dW', 'W3', 'VdW', 'GdW', 'WdW', 'MdW', 'EdW']): continue
+            if any(c.isdigit() for c in nome) and sum(1 for c in nome if c.isdigit()) > 3: continue
+            itens.append({"index": len(itens), "name": nome})
+        return itens
+    def read_server_list(self, bmd_path):  return self._parse_xor_bmd(bmd_path)
+    def read_quest_words(self, bmd_path):  return self._parse_xor_bmd(bmd_path)
+    def read_quest_progress(self, bmd_path): return self._parse_xor_bmd(bmd_path)
+    def read_item_add_option(self, bmd_path): return self._parse_xor_bmd(bmd_path)
+    def read_master_skill_tree_data(self, bmd_path): return self._parse_xor_bmd(bmd_path)
+    def read_master_skill_tool_tip(self, bmd_path): return self._parse_xor_bmd(bmd_path)
+    def read_item_tool_tip(self, bmd_path): return self._parse_xor_bmd(bmd_path)
+    def read_item_level_tooltip(self, bmd_path): return self._parse_xor_bmd(bmd_path)
+    def read_item_text_tooltip(self, bmd_path): return self._parse_xor_bmd(bmd_path)
+    def read_npc_name(self, bmd_path):     return self._parse_xor_bmd(bmd_path)
+    def read_info_tooltip_text(self, bmd_path): return self._parse_xor_bmd(bmd_path)
+    def read_help_data(self, bmd_path):    return self._parse_xor_bmd(bmd_path)
+
+    # ─── MasterSkillTooltip.bmd ─────────────────────
+    def read_master_skill_tooltip(self, bmd_path):
+        with open(bmd_path, "rb") as f:
+            data = f.read()
+        xor = [0xFC, 0xCF, 0xAB]; dec = bytearray(len(data))
+        for i in range(len(data)): dec[i] = data[i] ^ xor[i % 3]
+        texto = dec.decode('latin-1', errors='replace')
+        import re; itens = []
+        for m in re.finditer(r'[\x00-\x1F]([A-Z][\x20-\x7E]{5,120}?)(?:\x00)', texto):
+            nome = m.group(1).strip()
+            if nome and len(nome) >= 5 and 'dW' not in nome and 'W3' not in nome:
+                if any(c.isalpha() for c in nome):
+                    itens.append({"index": len(itens), "text": nome})
+        return itens
+
+    # ─── ItemTooltipText.bmd ───────────────────────
+    def read_item_tooltip_text(self, bmd_path):
+        with open(bmd_path, "rb") as f:
+            data = f.read()
+        xor = [0xFC, 0xCF, 0xAB]; dec = bytearray(len(data))
+        for i in range(len(data)): dec[i] = data[i] ^ xor[i % 3]
+        texto = dec.decode('latin-1', errors='replace')
+        import re; itens = []
+        for m in re.finditer(r'[\x00-\x1F]([A-Za-z][\x20-\x7E]{5,120}?)(?:\x00)', texto):
+            txt = m.group(1).strip()
+            if txt and len(txt) >= 5 and 'dW' not in txt and 'W3' not in txt:
+                if any(c.isalpha() for c in txt):
+                    itens.append({"index": len(itens), "text": txt})
+        return itens
+
+    # ─── ItemLevelTooltip.bmd ──────────────────────
+    def read_item_level_tooltip(self, bmd_path):
+        with open(bmd_path, "rb") as f:
+            data = f.read()
+        xor = [0xFC, 0xCF, 0xAB]; dec = bytearray(len(data))
+        for i in range(len(data)): dec[i] = data[i] ^ xor[i % 3]
+        texto = dec.decode('latin-1', errors='replace')
+        import re; itens = []
+        for m in re.finditer(r'[\x00-\x1F]([A-Z][a-zA-Z\s]{4,60}?)(?:\x00)', texto):
+            nome = m.group(1).strip()
+            if nome and len(nome) >= 4 and 'dW' not in nome and 'W3' not in nome:
+                itens.append({"index": len(itens), "name": nome})
+        return itens
+
+    # ─── QuestWords.bmd ────────────────────────────
+    def read_quest_words(self, bmd_path):
+        with open(bmd_path, "rb") as f:
+            data = f.read()
+        xor = [0xFC, 0xCF, 0xAB]; dec = bytearray(len(data))
+        for i in range(len(data)): dec[i] = data[i] ^ xor[i % 3]
+        texto = dec.decode('latin-1', errors='replace')
+        import re; itens = []
+        for m in re.finditer(r'(?:^|[\x00-\x1F])([A-Z][\x20-\x7E]{10,300}?)(?:\x00)', texto):
+            txt = m.group(1).strip()
+            if txt and len(txt) >= 10 and 'dW' not in txt and 'W3' not in txt:
+                if any(c.isalpha() for c in txt):
+                    itens.append({"index": len(itens), "text": txt[:200]})
+        return itens
+
+    # ─── Slide.bmd ─────────────────────────────────
+    def read_slide(self, bmd_path):
+        with open(bmd_path, "rb") as f:
+            data = f.read()
+        xor = [0xFC, 0xCF, 0xAB]; dec = bytearray(len(data))
+        for i in range(len(data)): dec[i] = data[i] ^ xor[i % 3]
+        texto = dec.decode('latin-1', errors='replace')
+        import re; itens = []
+        for m in re.finditer(r'(?:^|[\x00-\x1F])([A-Z][\x20-\x7E]{10,200}?)(?:\x00)', texto):
+            txt = m.group(1).strip()
+            if txt and len(txt) >= 10 and 'dW' not in txt and 'W3' not in txt:
+                if any(c.isalpha() for c in txt):
+                    itens.append({"index": len(itens), "text": txt})
+        return itens
+
+    # ─── Filter.bmd ────────────────────────────────
+    def read_filter(self, bmd_path):
+        with open(bmd_path, "rb") as f: data = f.read()
+        xor = [0xFC, 0xCF, 0xAB]; dec = bytearray(len(data))
+        for i in range(len(data)): dec[i] = data[i] ^ xor[i % 3]
+        import re
+        texto = dec.decode('latin-1', errors='replace')
+        palavras = re.findall(r'[\x20-\x7E]{3,}', texto)
+        return [p for p in palavras if any(c.isalpha() for c in p) and 'dW' not in p and 'W3' not in p and len(p) > 2]
+
+    def read_filter_name(self, bmd_path):
+        with open(bmd_path, "rb") as f: data = f.read()
+        xor = [0xFC, 0xCF, 0xAB]; dec = bytearray(len(data))
+        for i in range(len(data)): dec[i] = data[i] ^ xor[i % 3]
+        import re
+        texto = dec.decode('latin-1', errors='replace')
+        palavras = re.findall(r'[\x20-\x7E]{3,}', texto)
+        return [p for p in palavras if any(c.isalpha() for c in p) and 'dW' not in p and 'W3' not in p and len(p) > 2]
+
+    def read_item_set_option(self, bmd_path):
+        with open(bmd_path, "rb") as f: data = f.read()
+        xor = [0xFC, 0xCF, 0xAB]; dec = bytearray(len(data))
+        for i in range(len(data)): dec[i] = data[i] ^ xor[i % 3]
+        import re; itens = []
+        texto = dec.decode('latin-1', errors='replace')
+        for m in re.finditer(r'd[WV]\d+d[WV]([A-Z][a-zA-Z\s]{3,60}?)(?:\x00)', texto):
+            nome = m.group(1).strip()
+            if nome and len(nome) >= 3 and 'WdW' not in nome and 'MdW' not in nome:
+                itens.append({"index": len(itens), "name": nome})
+        return itens
+
+    def read_item_set_type(self, bmd_path):
+        with open(bmd_path, "rb") as f: data = f.read()
+        xor = [0xFC, 0xCF, 0xAB]; dec = bytearray(len(data))
+        for i in range(len(data)): dec[i] = data[i] ^ xor[i % 3]
+        import re; itens = []
+        texto = dec.decode('latin-1', errors='replace')
+        for m in re.finditer(r'd[WV]\d+d[WV]([A-Z][a-zA-Z\s]{3,60}?)(?:\x00)', texto):
+            nome = m.group(1).strip()
+            if nome and len(nome) >= 3 and 'WdW' not in nome and 'MdW' not in nome:
+                itens.append({"index": len(itens), "name": nome})
+        return itens
+
+    def read_quest_progress(self, bmd_path):
+        with open(bmd_path, "rb") as f: data = f.read()
+        xor = [0xFC, 0xCF, 0xAB]; dec = bytearray(len(data))
+        for i in range(len(data)): dec[i] = data[i] ^ xor[i % 3]
+        import re; itens = []
+        texto = dec.decode('latin-1', errors='replace')
+        for m in re.finditer(r'(?:^|[\x00-\x1F])([A-Z][\x20-\x7E]{8,200}?)(?:\x00)', texto):
+            txt = m.group(1).strip()
+            if txt and len(txt) >= 8 and 'dW' not in txt and 'W3' not in txt and any(c.isalpha() for c in txt):
+                itens.append({"index": len(itens), "text": txt})
+        return itens
+
+    def read_item_add_option(self, bmd_path):
+        with open(bmd_path, "rb") as f: data = f.read()
+        xor = [0xFC, 0xCF, 0xAB]; dec = bytearray(len(data))
+        for i in range(len(data)): dec[i] = data[i] ^ xor[i % 3]
+        import re; itens = []
+        texto = dec.decode('latin-1', errors='replace')
+        for m in re.finditer(r'd[WV]\d+d[WV]([A-Z][a-zA-Z\s]{4,60}?)(?:\x00)', texto):
+            nome = m.group(1).strip()
+            if nome and len(nome) >= 4 and 'WdW' not in nome and 'MdW' not in nome:
+                itens.append({"index": len(itens), "name": nome})
+        return itens
+
+    def read_master_skill_tree_data(self, bmd_path):
+        with open(bmd_path, "rb") as f: data = f.read()
+        xor = [0xFC, 0xCF, 0xAB]; dec = bytearray(len(data))
+        for i in range(len(data)): dec[i] = data[i] ^ xor[i % 3]
+        import re; itens = []
+        texto = dec.decode('latin-1', errors='replace')
+        for m in re.finditer(r'd[WV]\d+d[WV]([A-Z][a-zA-Z\s]{3,60}?)(?:\x00)', texto):
+            nome = m.group(1).strip()
+            if nome and len(nome) >= 3 and 'WdW' not in nome and 'MdW' not in nome:
+                itens.append({"index": len(itens), "name": nome})
+        return itens
+
+    def read_server_list(self, bmd_path):
+        with open(bmd_path, "rb") as f: data = f.read()
+        xor = [0xFC, 0xCF, 0xAB]; dec = bytearray(len(data))
+        for i in range(len(data)): dec[i] = data[i] ^ xor[i % 3]
+        import re
+        texto = dec.decode('latin-1', errors='replace')
+        strs = re.findall(r'[\x20-\x7E]{3,}', texto)
+        return [s for s in strs if any(c.isalpha() for c in s) and 'dW' not in s and len(s) > 2]
+
+    def read_npc_name(self, bmd_path):
+        """NpcName.txt — texto puro no formato: index tipo \"nome\""""
+        with open(bmd_path, "rb") as f:
+            raw = f.read()
+        # Formato: index tipo "nome"
+        import re
+        itens = []
+        for enc in ['utf-8', 'latin-1']:
+            try:
+                texto = raw.decode(enc)
+                break
+            except:
+                continue
+        for linha in texto.split('\n'):
+            linha = linha.strip()
+            m = re.match(r'(\d+)\s+\d+\s+\"([^\"]+)\"', linha)
+            if m:
+                itens.append({"index": int(m.group(1)), "name": m.group(2)})
+        return itens
+
+
+    # ─── Utilitarios simples ───────────────────────
+    def tamanho_arquivo(self, bmd_path):
+        """Retorna o tamanho do arquivo BMD em bytes."""
+        return os.path.getsize(bmd_path)
+
+    def existe(self, bmd_path):
+        """Verifica se o arquivo BMD existe no disco."""
+        return os.path.exists(bmd_path)
+
+    def fazer_backup(self, bmd_path):
+        """Cria uma copia .bak do arquivo BMD."""
+        shutil.copy2(bmd_path, bmd_path + ".bak")
+        return bmd_path + ".bak"
+
+    def extensao_valida(self, bmd_path):
+        """Verifica se o arquivo possui extensao .bmd."""
+        return bmd_path.lower().endswith(".bmd")
+
+    def nome_base(self, bmd_path):
+        """Retorna o nome do arquivo sem caminho e sem extensao."""
+        return os.path.splitext(os.path.basename(bmd_path))[0]
+
+    def read_server_list(self, path):
+        import os
+        if not os.path.exists(path): return []
+        with open(path, 'rb') as f: d = f.read()
+        xor=[0xFC,0xCF,0xAB]; dec=bytearray(len(d))
+        for i in range(len(d)): dec[i]=d[i]^xor[i%3]
+        import re
+        texto=dec.decode('latin-1',errors='replace')
+        return [{'index':i,'text':s} for i,s in enumerate(set(re.findall(r'[\x20-\x7E]{4,}',texto))) if any(c.isalpha() for c in s) and 'dW' not in s]
+
+    def read_quest_progress(self, path):
+        import os
+        if not os.path.exists(path): return []
+        with open(path, 'rb') as f: d = f.read()
+        xor=[0xFC,0xCF,0xAB]; dec=bytearray(len(d))
+        for i in range(len(d)): dec[i]=d[i]^xor[i%3]
+        import re
+        texto=dec.decode('latin-1',errors='replace')
+        return [{'index':i,'text':s} for i,s in enumerate(set(re.findall(r'[\x20-\x7E]{4,}',texto))) if any(c.isalpha() for c in s) and 'dW' not in s]
+
+    def read_item_add_option(self, path):
+        import os
+        if not os.path.exists(path): return []
+        with open(path, 'rb') as f: d = f.read()
+        xor=[0xFC,0xCF,0xAB]; dec=bytearray(len(d))
+        for i in range(len(d)): dec[i]=d[i]^xor[i%3]
+        import re
+        texto=dec.decode('latin-1',errors='replace')
+        return [{'index':i,'text':s} for i,s in enumerate(set(re.findall(r'[\x20-\x7E]{4,}',texto))) if any(c.isalpha() for c in s) and 'dW' not in s]
+
+    def read_master_skill_tree_data(self, path):
+        import os
+        if not os.path.exists(path): return []
+        with open(path, 'rb') as f: d = f.read()
+        xor=[0xFC,0xCF,0xAB]; dec=bytearray(len(d))
+        for i in range(len(d)): dec[i]=d[i]^xor[i%3]
+        import re
+        texto=dec.decode('latin-1',errors='replace')
+        return [{'index':i,'text':s} for i,s in enumerate(set(re.findall(r'[\x20-\x7E]{4,}',texto))) if any(c.isalpha() for c in s) and 'dW' not in s]
+
+    def read_item_set_type(self, path):
+        import os
+        if not os.path.exists(path): return []
+        with open(path, 'rb') as f: d = f.read()
+        xor=[0xFC,0xCF,0xAB]; dec=bytearray(len(d))
+        for i in range(len(d)): dec[i]=d[i]^xor[i%3]
+        import re
+        texto=dec.decode('latin-1',errors='replace')
+        return [{'index':i,'text':s} for i,s in enumerate(set(re.findall(r'[\x20-\x7E]{4,}',texto))) if any(c.isalpha() for c in s) and 'dW' not in s]
+
+
 _e = BmdEditor()
 read_text = _e.read_text; write_text = _e.write_text
 get_text = _e.get_text; set_text = _e.set_text
