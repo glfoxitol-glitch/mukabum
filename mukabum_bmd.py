@@ -235,6 +235,163 @@ class ItemBmdEditor:
         return f"Arquivo: {bmd_path}\nFormato: Item struct\nTotal itens: {len(itens)}\nCom nome: {len(com_nome)}\n\nPrimeiros 10:\n{primeiros}"
 
 
+class DialogBmdEditor:
+    """
+    Editor do Dialog.bmd — diálogos de NPCs.
+
+    Formato:
+      XOR: por entrada (KEY[0..2] sempre começando do zero)
+      Struct: 3072 bytes por NPC (3 sub-textos de 1024 bytes cada)
+      Índice lógico: struct_idx * 3 + sub_idx
+
+    Uso:
+        e = DialogBmdEditor()
+        dialogs = e.read(r"C:\\...\\Dialog.bmd")  # {index: texto}
+        e.set(r"C:\\...\\Dialog.bmd", 0, "Olá aventureiro!")
+    """
+
+    STRUCT_SIZE = 3072
+    SUB_SIZE    = 1024
+    SUBS        = 3
+
+    def read(self, bmd_path: str) -> dict:
+        with open(bmd_path, "rb") as f:
+            data = f.read()
+        total = len(data) // self.STRUCT_SIZE
+        dialogs = {}
+        for i in range(total):
+            base = i * self.STRUCT_SIZE
+            for sub in range(self.SUBS):
+                raw = data[base + sub * self.SUB_SIZE : base + (sub+1) * self.SUB_SIZE]
+                dec = _xor_por_entrada(raw).rstrip(b"\x00").split(b"\x00")[0]
+                texto = dec.decode("latin-1", errors="replace").strip()
+                if texto:
+                    dialogs[i * self.SUBS + sub] = texto
+        return dialogs
+
+    def write(self, bmd_path: str, dialogs: dict, backup: bool = True) -> str:
+        with open(bmd_path, "rb") as f:
+            data = bytearray(f.read())
+        for idx, texto in dialogs.items():
+            struct_i = idx // self.SUBS
+            sub_i    = idx % self.SUBS
+            offset   = struct_i * self.STRUCT_SIZE + sub_i * self.SUB_SIZE
+            if offset + self.SUB_SIZE > len(data):
+                continue
+            raw = texto.encode("latin-1", errors="replace")[:self.SUB_SIZE-1] + b"\x00"
+            raw = raw.ljust(self.SUB_SIZE, b"\x00")
+            enc = _xor_por_entrada(raw)
+            data[offset:offset+self.SUB_SIZE] = enc
+        if backup and os.path.exists(bmd_path):
+            shutil.copy2(bmd_path, bmd_path + ".bak")
+        with open(bmd_path, "wb") as f:
+            f.write(data)
+        return bmd_path
+
+    def get(self, bmd_path: str, index: int) -> str:
+        return self.read(bmd_path).get(index, "")
+
+    def set(self, bmd_path: str, index: int, texto: str) -> str:
+        dialogs = self.read(bmd_path)
+        dialogs[index] = texto
+        return self.write(bmd_path, dialogs)
+
+    def buscar(self, bmd_path: str, termo: str, case_sensitive: bool = False) -> dict:
+        d = self.read(bmd_path)
+        t = termo if case_sensitive else termo.lower()
+        return {i: v for i, v in d.items() if t in (v if case_sensitive else v.lower())}
+
+    def substituir(self, bmd_path: str, de: str, para: str) -> int:
+        d = self.read(bmd_path)
+        count = 0
+        for i, v in d.items():
+            novo = v.replace(de, para)
+            if novo != v:
+                d[i] = novo
+                count += 1
+        if count:
+            self.write(bmd_path, d)
+        return count
+
+    def relatorio(self, bmd_path: str) -> str:
+        d = self.read(bmd_path)
+        primeiros = "\n".join(f"  [{i}] {v[:70]}" for i, v in list(d.items())[:5])
+        return f"Arquivo: {bmd_path}\nFormato: Dialog (3072 bytes/NPC, 3 sub-textos)\nTotal: {len(d)}\n\nPrimeiros 5:\n{primeiros}"
+
+
+# ─── Gate.bmd ─────────────────────────────────────────────────────────────────
+
+import struct as _struct
+
+class GateBmdEditor:
+    """
+    Editor do Gate.bmd — portais/teleportes do mapa.
+
+    Formato:
+      XOR: global (posicao absoluta no arquivo)
+      Struct: 28 bytes por gate
+      Campos: Type(1) Map(1) SX(1) SY(1) EX(1) EY(1) Target(2) Dir(2) Level(2) MaxLevel(2) + pad(14)
+
+    Uso:
+        e = GateBmdEditor()
+        gates = e.read(r"C:\\...\\Gate.bmd")   # lista de dicts
+        print(gates[1])  # {'type': 1, 'map': 0, 'sx': 121, ...}
+    """
+
+    STRUCT_SIZE = 14
+    FMT         = "<BBBBBBBBHBBH"  # 14 bytes
+    CAMPOS      = ["type", "map", "sx", "sy", "ex", "ey", "target", "_unk1", "dir", "level", "_unk2", "max_level"]
+
+    def read(self, bmd_path: str) -> list:
+        with open(bmd_path, "rb") as f:
+            data = f.read()
+        total = len(data) // self.STRUCT_SIZE
+        gates = []
+        for i in range(total):
+            raw = data[i*self.STRUCT_SIZE:(i+1)*self.STRUCT_SIZE]
+            dec = _xor_por_entrada(raw)
+            vals = _struct.unpack_from(self.FMT, dec)
+            gate = {"index": i}
+            for campo, val in zip(self.CAMPOS, vals):
+                if not campo.startswith("_"):
+                    gate[campo] = val
+            gates.append(gate)
+        return gates
+
+    def write(self, bmd_path: str, gates: list, backup: bool = True) -> str:
+        KEY = [0xFC, 0xCF, 0xAB]
+        data = bytearray()
+        for gate in gates:
+            vals = tuple(gate.get(c, 0) for c in self.CAMPOS)
+            bloco = _struct.pack(self.FMT, *vals)
+            enc = bytes([bloco[i] ^ KEY[i%3] for i in range(len(bloco))])
+            data += enc
+        if backup and os.path.exists(bmd_path):
+            shutil.copy2(bmd_path, bmd_path + ".bak")
+        with open(bmd_path, "wb") as f:
+            f.write(data)
+        return bmd_path
+
+    def get(self, bmd_path: str, index: int) -> dict:
+        gates = self.read(bmd_path)
+        return gates[index] if index < len(gates) else {}
+
+    def set_field(self, bmd_path: str, index: int, campo: str, valor: int) -> str:
+        gates = self.read(bmd_path)
+        if index < len(gates):
+            gates[index][campo] = valor
+        return self.write(bmd_path, gates)
+
+    def buscar_mapa(self, bmd_path: str, map_id: int) -> list:
+        return [g for g in self.read(bmd_path) if g.get("map") == map_id]
+
+    def relatorio(self, bmd_path: str) -> str:
+        gates = self.read(bmd_path)
+        primeiros = "\n".join(
+            f"  [{g['index']}] Map={g['map']} ({g['sx']},{g['sy']})→({g['ex']},{g['ey']}) Target={g['target']}"
+            for g in gates[:5]
+        )
+        return f"Arquivo: {bmd_path}\nFormato: Gate struct (14 bytes/gate)\nTotal: {len(gates)}\n\nPrimeiros 5:\n{primeiros}"
 class BmdEditor:
     """
     Editor unificado de BMDs - detecta o formato automaticamente.
@@ -254,8 +411,10 @@ class BmdEditor:
     """
 
     def __init__(self):
-        self.text = TextBmdEditor()
-        self.item = ItemBmdEditor()
+        self.text   = TextBmdEditor()
+        self.item   = ItemBmdEditor()
+        self.dialog = DialogBmdEditor()
+        self.gate   = GateBmdEditor()
 
     def read_text(self, path):       return self.text.read(path)
     def write_text(self, path, s):   return self.text.write(path, s)
@@ -265,6 +424,21 @@ class BmdEditor:
     def substituir_text(self, p, d, r): return self.text.substituir(p, d, r)
     def editar_text(self, path, fn): return self.text.editar(path, fn)
     def relatorio_text(self, path):  return self.text.relatorio(path)
+
+    def read_dialog(self, path):     return self.dialog.read(path)
+    def write_dialog(self, path, d): return self.dialog.write(path, d)
+    def get_dialog(self, path, i):   return self.dialog.get(path, i)
+    def set_dialog(self, path, i, t): return self.dialog.set(path, i, t)
+    def buscar_dialog(self, path, t): return self.dialog.buscar(path, t)
+    def substituir_dialog(self, p, d, r): return self.dialog.substituir(p, d, r)
+    def relatorio_dialog(self, path): return self.dialog.relatorio(path)
+
+    def read_gate(self, path):       return self.gate.read(path)
+    def write_gate(self, path, g):   return self.gate.write(path, g)
+    def get_gate(self, path, i):     return self.gate.get(path, i)
+    def set_gate_field(self, path, i, c, v): return self.gate.set_field(path, i, c, v)
+    def buscar_gate_mapa(self, path, m): return self.gate.buscar_mapa(path, m)
+    def relatorio_gate(self, path):  return self.gate.relatorio(path)
 
     def read_item(self, path):       return self.item.read(path)
     def write_item(self, path, s):   return self.item.write(path, s)
@@ -290,3 +464,95 @@ if __name__ == "__main__":
         e = BmdEditor()
         path = sys.argv[1]
         print(e.relatorio_item(path) if "item" in path.lower() else e.relatorio_text(path))
+
+
+# ─── Dialog.bmd ───────────────────────────────────────────────────────────────
+
+class DialogBmdEditor:
+    """
+    Editor do Dialog.bmd — diálogos de NPCs.
+
+    Formato:
+      XOR: por entrada (KEY[0..2] sempre começando do zero)
+      Struct: 3072 bytes por NPC (3 sub-textos de 1024 bytes cada)
+      Índice lógico: struct_idx * 3 + sub_idx
+
+    Uso:
+        e = DialogBmdEditor()
+        dialogs = e.read(r"C:\\...\\Dialog.bmd")  # {index: texto}
+        e.set(r"C:\\...\\Dialog.bmd", 0, "Olá aventureiro!")
+    """
+
+    STRUCT_SIZE = 3072
+    SUB_SIZE    = 1024
+    SUBS        = 3
+
+    def read(self, bmd_path: str) -> dict:
+        with open(bmd_path, "rb") as f:
+            data = f.read()
+        total = len(data) // self.STRUCT_SIZE
+        dialogs = {}
+        for i in range(total):
+            base = i * self.STRUCT_SIZE
+            for sub in range(self.SUBS):
+                raw = data[base + sub * self.SUB_SIZE : base + (sub+1) * self.SUB_SIZE]
+                dec = _xor_por_entrada(raw).rstrip(b"\x00").split(b"\x00")[0]
+                texto = dec.decode("latin-1", errors="replace").strip()
+                if texto:
+                    dialogs[i * self.SUBS + sub] = texto
+        return dialogs
+
+    def write(self, bmd_path: str, dialogs: dict, backup: bool = True) -> str:
+        with open(bmd_path, "rb") as f:
+            data = bytearray(f.read())
+        for idx, texto in dialogs.items():
+            struct_i = idx // self.SUBS
+            sub_i    = idx % self.SUBS
+            offset   = struct_i * self.STRUCT_SIZE + sub_i * self.SUB_SIZE
+            if offset + self.SUB_SIZE > len(data):
+                continue
+            raw = texto.encode("latin-1", errors="replace")[:self.SUB_SIZE-1] + b"\x00"
+            raw = raw.ljust(self.SUB_SIZE, b"\x00")
+            enc = _xor_por_entrada(raw)
+            data[offset:offset+self.SUB_SIZE] = enc
+        if backup and os.path.exists(bmd_path):
+            shutil.copy2(bmd_path, bmd_path + ".bak")
+        with open(bmd_path, "wb") as f:
+            f.write(data)
+        return bmd_path
+
+    def get(self, bmd_path: str, index: int) -> str:
+        return self.read(bmd_path).get(index, "")
+
+    def set(self, bmd_path: str, index: int, texto: str) -> str:
+        dialogs = self.read(bmd_path)
+        dialogs[index] = texto
+        return self.write(bmd_path, dialogs)
+
+    def buscar(self, bmd_path: str, termo: str, case_sensitive: bool = False) -> dict:
+        d = self.read(bmd_path)
+        t = termo if case_sensitive else termo.lower()
+        return {i: v for i, v in d.items() if t in (v if case_sensitive else v.lower())}
+
+    def substituir(self, bmd_path: str, de: str, para: str) -> int:
+        d = self.read(bmd_path)
+        count = 0
+        for i, v in d.items():
+            novo = v.replace(de, para)
+            if novo != v:
+                d[i] = novo
+                count += 1
+        if count:
+            self.write(bmd_path, d)
+        return count
+
+    def relatorio(self, bmd_path: str) -> str:
+        d = self.read(bmd_path)
+        primeiros = "\n".join(f"  [{i}] {v[:70]}" for i, v in list(d.items())[:5])
+        return f"Arquivo: {bmd_path}\nFormato: Dialog (3072 bytes/NPC, 3 sub-textos)\nTotal: {len(d)}\n\nPrimeiros 5:\n{primeiros}"
+
+
+# ─── Gate.bmd ─────────────────────────────────────────────────────────────────
+
+import struct as _struct
+
