@@ -1,0 +1,37 @@
+'use client';
+import { useEffect, useRef, useState } from 'react';
+
+interface EmberDot { id:number; left:number; delay:number; dur:number; size:number; drift:number; }
+interface Props { size?: number; className?: string; src?: string; alt?: string; priority?: boolean; }
+
+export default function MuKaBumLogo({ size = 180, className = '', src = '/images/mukabum-logo.png', alt = 'MuKaBum', priority = false }: Props) {
+  const [embers, setEmbers] = useState<EmberDot[]>([]);
+  const tickRef = useRef(0);
+
+  useEffect(() => {
+    const id = setInterval(() => {
+      tickRef.current += 1;
+      setEmbers((prev) => {
+        const fresh: EmberDot[] = Array.from({ length: 2 }, (_, i) => ({
+          id: tickRef.current * 10 + i,
+          left: 18 + Math.random() * 64,
+          delay: Math.random() * 0.3,
+          dur: 1.6 + Math.random() * 1.2,
+          size: 2.5 + Math.random() * 3.5,
+          drift: (Math.random() - 0.5) * 36,
+        }));
+        return [...prev.slice(-20), ...fresh];
+      });
+    }, 260);
+    return () => clearInterval(id);
+  }, []);
+
+  return (
+    <>
+      <style>{}</style>
+      <div className={}>
+        <img style={{animation:'mkb-float 3.6s ease-in-out infinite, mkb-glow 2.4s ease-in-out infinite'}} src={src} alt={alt} />
+      </div>
+    </>
+  );
+}

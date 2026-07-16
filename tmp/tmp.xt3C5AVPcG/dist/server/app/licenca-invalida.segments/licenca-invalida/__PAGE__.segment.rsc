@@ -1,0 +1,5 @@
+1:"$Sreact.fragment"
+2:I[97367,["/_next/static/chunks/0up859z3h0w3x.js","/_next/static/chunks/14mrh2-p_w84d.js"],"OutletBoundary"]
+3:"$Sreact.suspense"
+0:{"rsc":["$","$1","c",{"children":[["$","div",null,{"style":{"minHeight":"100vh","background":"#08070a","color":"#f2ece0","display":"flex","alignItems":"center","justifyContent":"center","fontFamily":"system-ui, sans-serif","textAlign":"center","padding":"20px"},"children":["$","div",null,{"children":[["$","div",null,{"style":{"fontSize":"48px","marginBottom":"10px"},"children":"🚧"}],["$","h1",null,{"style":{"fontSize":"24px","margin":"0 0 10px 0"},"children":"Site em construção"}],["$","p",null,{"style":{"color":"#b8b0a3","fontSize":"14px","maxWidth":"420px","margin":"0 auto"},"children":"A licença deste site está vencida ou inválida. Entre em contato com o suporte do BJTempest para reativar o acesso."}]]}]}],null,["$","$L2",null,{"children":["$","$3",null,{"name":"Next.MetadataOutlet","children":"$@4"}]}]]}],"isPartial":false,"staleTime":300,"varyParams":null,"buildId":"gYiUQYrgxHw57tbrITa4k"}
+4:null

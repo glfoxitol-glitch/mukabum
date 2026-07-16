@@ -1,0 +1,16 @@
+{
+  "headers": {
+    "x-nextjs-stale-time": "300",
+    "x-nextjs-prerender": "1",
+    "x-next-cache-tags": "_N_T_/layout,_N_T_/admin/layout,_N_T_/admin/roleta/layout,_N_T_/admin/roleta/page,_N_T_/admin/roleta"
+  },
+  "segmentPaths": [
+    "/_tree",
+    "/_full",
+    "/admin/roleta/__PAGE__",
+    "/admin/roleta",
+    "/admin",
+    "/_index",
+    "/_head"
+  ]
+}

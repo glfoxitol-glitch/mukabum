@@ -1,0 +1,3 @@
+Coloque aqui os arquivos de Data/Player/ do cliente MU (C:\takumi\CLIENT\Data\Player\)
+quando forem copiados para este servidor, ou configure MU_DATA_ORIGIN no .env para
+fazer proxy direto pra VPS Windows via next.config.js (ver rewrites()).

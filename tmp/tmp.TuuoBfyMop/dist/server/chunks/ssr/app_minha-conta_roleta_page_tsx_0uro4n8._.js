@@ -1,0 +1,3 @@
+module.exports=[78617,a=>{"use strict";var b=a.i(87924),c=a.i(72131);a.s(["default",0,function(){let[a,d]=(0,c.useState)(null),[e,f]=(0,c.useState)(0),[g,h]=(0,c.useState)(!1),[i,j]=(0,c.useState)(null),[k,l]=(0,c.useState)([]),[m,n]=(0,c.useState)(""),[o,p]=(0,c.useState)(0),[q,r]=(0,c.useState)(0);return((0,c.useEffect)(()=>{fetch("/api/roulette/config").then(a=>a.json()).then(a=>{d(a)})},[null]),a)?(0,b.jsx)("div",{style:{padding:40,textAlign:"center",color:"var(--bone-dim)"},children:"Faça login para usar a Roleta da Sorte!"}):(0,b.jsx)("div",{style:{padding:40,textAlign:"center",color:"var(--bone-dim)"},children:"Carregando roleta..."})}])}];
+
+//# sourceMappingURL=app_minha-conta_roleta_page_tsx_0uro4n8._.js.map

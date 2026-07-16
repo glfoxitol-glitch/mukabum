@@ -1,0 +1,3 @@
+module.exports=[29565,a=>{"use strict";var b=a.i(87924),c=a.i(72131);a.s(["default",0,function({label:a}){let[d,e]=(0,c.useState)(!1);return(0,b.jsxs)("div",{children:[(0,b.jsx)("button",{className:"buy-btn",onClick:()=>e(!0),children:a}),d&&(0,b.jsx)("div",{style:{marginTop:8,fontSize:11.5,color:"var(--gold)",background:"rgba(232,184,75,.08)",border:"1px solid rgba(232,184,75,.25)",borderRadius:3,padding:"8px 10px",lineHeight:1.4},children:"🔧 Modo demonstração — o pagamento real via PIX chega assim que o Mercado Pago estiver configurado."})]})}])}];
+
+//# sourceMappingURL=app_components_DemoActionButton_tsx_00cu6gy._.js.map

@@ -1,0 +1,16 @@
+{
+  "headers": {
+    "x-nextjs-stale-time": "300",
+    "x-nextjs-prerender": "1",
+    "x-next-cache-tags": "_N_T_/layout,_N_T_/cliente/layout,_N_T_/cliente/config-banco/layout,_N_T_/cliente/config-banco/page,_N_T_/cliente/config-banco"
+  },
+  "segmentPaths": [
+    "/_tree",
+    "/_full",
+    "/cliente/config-banco/__PAGE__",
+    "/cliente/config-banco",
+    "/cliente",
+    "/_index",
+    "/_head"
+  ]
+}

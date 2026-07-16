@@ -1,0 +1,17 @@
+{
+  "headers": {
+    "x-nextjs-stale-time": "300",
+    "x-nextjs-prerender": "1",
+    "x-next-cache-tags": "_N_T_/layout,_N_T_/admin/layout,_N_T_/admin/streamers/layout,_N_T_/admin/streamers/novo/layout,_N_T_/admin/streamers/novo/page,_N_T_/admin/streamers/novo"
+  },
+  "segmentPaths": [
+    "/_tree",
+    "/_full",
+    "/admin/streamers/novo/__PAGE__",
+    "/admin/streamers/novo",
+    "/admin/streamers",
+    "/admin",
+    "/_index",
+    "/_head"
+  ]
+}

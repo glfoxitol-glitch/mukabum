@@ -1,0 +1,17 @@
+{
+  "headers": {
+    "x-nextjs-stale-time": "300",
+    "x-nextjs-prerender": "1",
+    "x-next-cache-tags": "_N_T_/layout,_N_T_/admin/layout,_N_T_/admin/banners/layout,_N_T_/admin/banners/novo/layout,_N_T_/admin/banners/novo/page,_N_T_/admin/banners/novo"
+  },
+  "segmentPaths": [
+    "/_tree",
+    "/_full",
+    "/admin/banners/novo/__PAGE__",
+    "/admin/banners/novo",
+    "/admin/banners",
+    "/admin",
+    "/_index",
+    "/_head"
+  ]
+}

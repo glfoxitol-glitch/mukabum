@@ -1,0 +1,9 @@
+{
+  "name": "MuKaBum Controle",
+  "short_name": "MuKaBum",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#08080f",
+  "theme_color": "#e85d24",
+  "icons": [{ "src": "/images/mukabum-logo.png", "sizes": "512x512", "type": "image/png" }]
+}

@@ -1,0 +1,61 @@
+{
+  "150": {
+    "helm": "Helm150",
+    "armor": "Armor150",
+    "pants": "Pants150",
+    "gloves": "Gloves150",
+    "boots": "Boots150"
+  },
+  "151": {
+    "helm": "Helm151",
+    "armor": "Armor151",
+    "pants": "Pants151",
+    "gloves": "Gloves151",
+    "boots": "Boots151"
+  },
+  "152": {
+    "helm": "Helm152",
+    "armor": "Armor152",
+    "pants": "Pants152",
+    "gloves": "Gloves152",
+    "boots": "Boots152"
+  },
+  "153": {
+    "helm": "HelmMale82",
+    "armor": "ArmorMale82",
+    "pants": "PantMale82",
+    "gloves": "GloveMale82",
+    "boots": "BootMale82"
+  },
+  "154": {
+    "helm": "Helm154",
+    "armor": "Armor154",
+    "pants": "Pants154",
+    "gloves": "Gloves154",
+    "boots": "Boots154"
+  },
+  "155": {
+    "helm": "helm155",
+    "armor": "armor155",
+    "pants": "pants155",
+    "gloves": "gloves155",
+    "boots": "boots155"
+  },
+  "156": {
+    "helm": "Helm156",
+    "armor": "Armor156",
+    "pants": "Pants156",
+    "gloves": "Gloves156",
+    "boots": "Boots156"
+  },
+  "157": {
+    "helm": "helm157",
+    "armor": "armor157",
+    "pants": "pants157",
+    "gloves": "gloves157",
+    "boots": "boots157"
+  },
+  "209": {
+    "wing": "wing209"
+  }
+}

@@ -1,0 +1,3 @@
+{
+  "/api/pagamento/webhook/route": "app/api/pagamento/webhook/route.js"
+}
