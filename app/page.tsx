@@ -9,6 +9,8 @@ import TopDonate from './components/TopDonate';
 import TopClasseMUFC from './components/TopClasseMUFC';
 import CastleSiege from './components/CastleSiege';
 import WarDevias from './components/WarDevias';
+import Ranking3D from './components/Ranking3D';
+import RouletteHome from './components/RouletteHome';
 import { getServerStats, getTopResets, getTopPvP, getTopGuilds, getRecentDrops } from '@/lib/data';
 import { loadTheme } from '@/lib/theme';
 import { getSession } from '@/lib/session';
@@ -42,6 +44,9 @@ export default async function HomePage() {
 
       <EpicHero stats={stats} hero={theme.hero} />
 
+
+      {/* ── TOP 3 RANKING EM 3D ── */}
+      <Ranking3D />
 
       {/* ── CONTEÚDO ── */}
       <div className="wrap">
@@ -118,6 +123,9 @@ export default async function HomePage() {
           <TopDonate />
           <TopClasseMUFC />
         </div>
+
+        {/* ── ROLETA DA SORTE ── */}
+        <RouletteHome />
 
         {/* ── POR QUE JOGAR ── */}
         <div className="sec-label"><div className="bar"></div><h2 className="rune">Por que jogar MuKaBum</h2><div className="rule"></div><span className="diamond"></span></div>
